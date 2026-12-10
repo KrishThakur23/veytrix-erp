@@ -1,0 +1,211 @@
+# Veytrix ERP 2.0 — Intelligent Electricity Distribution Management Platform
+
+**Veytrix** is a full-stack Mini ERP and smart-grid operations platform built for an electricity distribution utility serving residential, commercial, and industrial accounts (architected for **10,000+ households**).
+
+It connects the entire utility lifecycle into one cohesive system—from **customer onboarding**, **connection provisioning**, **smart meter telemetry**, and **AI consumption anomaly detection** to **field work orders**, **automated tiered/TOU/demand billing**, **idempotent payments**, and a **customer self-service portal**.
+
+---
+
+## Architecture & Tech Stack
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Frontend** | React 19, Vite 6, Lucide Icons | Multi-role operations console + isolated Customer Self-Service Portal |
+| **Backend API** | FastAPI, Pydantic v2, Python 3.11+ | REST APIs, JWT auth, RBAC enforcement, SSE streaming |
+| **Database & ORM** | PostgreSQL 16, SQLAlchemy 2.0, Alembic | Relational ledger with partial unique indexes, migrations, and SQLite preview fallback |
+| **Background Jobs** | Celery 5, Redis 7 | Asynchronous batch billing cycles with progress tracking & failed-record retries |
+| **AI / Analytics** | Scikit-learn (`IsolationForest`), NumPy | Unsupervised ML + statistical baseline detection for unusual consumption drops/spikes |
+| **Monitoring** | Prometheus (`prometheus-client`) | Request, billing, payment, telemetry, and anomaly metrics at `/metrics` |
+| **Testing** | Pytest, FastAPI `TestClient` | Automated end-to-end workflow, RBAC, idempotency, ML, and async job tests |
+
+---
+
+## Core Capabilities
+
+### 1. Foundation: Security, Auditability & Financial Integrity
+- **Role-Based Access Control (RBAC)**:
+  - `admin` — Complete system access plus user/role management
+  - `billing_officer` — Tariffs, tariff versioning, billing adjustments, estimated bills, async billing cycles
+  - `field_technician` — Meter installs, readings, smart telemetry ingestion, field work orders, photo evidence
+  - `cashier` — Payment collection, printable receipts, daily reconciliation batches
+  - `auditor` — Read-only access across all operational ledgers and immutable audit trails
+  - `customer` — Tenant-isolated self-service portal scoped strictly to the customer's own account
+- **Immutable Audit Trail (`AuditLog`)**: Every important mutation (meter readings, disconnections/reconnections, tariff edits, bill adjustments, payment reversals, work orders) records actor, role, timestamp, summary, and JSON before/after state diffs.
+- **Transaction Integrity**:
+  - `Idempotency-Key` support on `POST /api/v1/payments` prevents duplicate charges on network retries.
+  - Payment reversals/refunds reopen settled invoices cleanly and adjust account credits.
+  - Daily/date-range reconciliation reports and closed reconciliation batches.
+
+### 2. Utility & Smart-Grid Modules
+- **Customer & Connection Management**: Unique `CUST-XXXXXX` and `CONN-XXXXXX` IDs, `residential` / `commercial` / `industrial` supply types, substation/feeder zone tracking, disconnect/reconnect/close lifecycles, queued reconnection fees, and a `ConnectionEvent` audit log.
+- **Meter Management & Smart Telemetry**: Hardware inventory (`in_stock`, `active`, `faulty`, `retired`), CT multipliers, meter replacement history, rollback protection, timestamped IoT interval ingestion (`/api/v1/smart-meters/ingest`), missing-reading detection, hourly/daily/monthly consumption charts, monthly billing rollups, and a built-in IoT simulator (`scripts/simulate_smart_meters.py`).
+- **AI Consumption Anomaly Detection**: `IsolationForest` + statistical baseline scan flags abnormal consumption drops/spikes as investigation signals (e.g., faulty meter, read error, occupancy shift, or potential tampering) and dispatches inspection work orders in one click.
+- **Field Operations**: Service request & work order tracking (`open` → `assigned` → `in_progress` → `completed`), technician assignment, inspection notes, and photo uploads.
+- **Advanced Billing Engine**: Progressive tiered slabs, Time-of-Use (peak/off-peak) rates, kW peak demand charges, seasonal multipliers, lifeline government subsidies, estimated bills for missing reads, credit/debit adjustments, and immutable tariff versioning (`v1`, `v2`, ...).
+- **Customer Self-Service Portal**: View hourly/daily/monthly usage, download/print itemized bills, pay online with idempotency protection, download payment receipts, and submit/track inspection requests.
+
+---
+
+## Project Structure
+
+```text
+electricity-erp/
+├── docker-compose.yml            # PostgreSQL 16, Redis 7, optional Prometheus
+├── .env.example                  # Sample environment variables
+├── prometheus/prometheus.yml     # Prometheus scrape config
+├── backend/
+│   ├── alembic/                  # Alembic migration scripts
+│   ├── app/
+│   │   ├── main.py               # FastAPI app, lifespan seeding, /health, /metrics
+│   │   ├── models.py             # SQLAlchemy 2.0 ORM schema
+│   │   ├── schemas.py            # Pydantic v2 request/response contracts
+│   │   ├── celery_app.py         # Celery + Redis configuration
+│   │   ├── tasks.py              # Async batch billing job execution + SSE events
+│   │   ├── seed.py               # Demo dataset seeder (users, tariffs, 20 accounts, telemetry, anomalies)
+│   │   ├── routers/              # REST API endpoints (auth, customers, connections, meters, smart_meters, anomalies, field_ops, billing, payments, jobs, audit, dashboard)
+│   │   └── services/             # Auth/RBAC, audit, billing engine, ML anomaly detector, smart meter service, metrics
+│   ├── scripts/
+│   │   ├── seed_scale.py         # Bulk 10,000-household simulator
+│   │   └── simulate_smart_meters.py
+│   └── tests/                    # Pytest test suite
+└── frontend/
+    └── src/
+        ├── App.jsx               # Role-aware shell + SSE listener
+        ├── components/           # Login switcher, charts, printable invoice & receipt, workflow wizard
+        └── pages/                # Operations dashboard, CRM, connections, meters, smart IoT, ML anomalies, field ops, billing, payments, audit, RBAC, customer portal
+```
+
+---
+
+## How to Run on Your Own PC (Linux & Windows)
+
+### Prerequisites
+- **Python 3.11+** (tested on Python 3.11 – 3.14)
+- **Node.js 20+** and **npm**
+- **Docker & Docker Compose** *(optional—required only for PostgreSQL + Redis; you can also run immediately using the built-in SQLite zero-Docker mode)*
+
+---
+
+### Option A: Linux Setup (Ubuntu / Debian / Arch)
+
+#### 1. Clone the repository & configure environment
+```bash
+git clone <your-repo-url> veytrix-erp
+cd veytrix-erp
+cp .env.example .env
+```
+
+#### 2A. With PostgreSQL + Redis via Docker (Recommended)
+```bash
+docker compose up -d db redis
+```
+*(If Docker gives `permission denied` on `/var/run/docker.sock`, run `sudo systemctl enable --now docker && sudo usermod -aG docker "$USER" && newgrp docker` once.)*
+
+#### 2B. Or Without Docker (Quick SQLite Preview)
+Edit `.env` to use SQLite instead of PostgreSQL:
+```bash
+sed -i 's|^DATABASE_URL=.*|# &|' .env
+sed -i 's|^# DATABASE_URL=sqlite:///./electricity_erp.db|DATABASE_URL=sqlite:///./electricity_erp.db|' .env
+```
+
+#### 3. Setup and run the Backend (Terminal 1)
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+#### 4. Setup and run the Frontend (Terminal 2)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open **`http://localhost:5173`** in your browser.
+
+---
+
+### Option B: Windows Setup (PowerShell)
+
+#### 1. Clone the repository & configure environment
+```powershell
+git clone <your-repo-url> veytrix-erp
+cd veytrix-erp
+Copy-Item .env.example .env
+```
+
+#### 2A. With PostgreSQL + Redis via Docker Desktop (Recommended)
+Make sure **Docker Desktop for Windows** is running, then run:
+```powershell
+docker compose up -d db redis
+```
+
+#### 2B. Or Without Docker (Quick SQLite Preview)
+Open `.env` in Notepad or VS Code, comment out the `postgresql+psycopg://...` line with `#`, and uncomment:
+```env
+DATABASE_URL=sqlite:///./electricity_erp.db
+```
+
+#### 3. Setup and run the Backend (PowerShell Terminal 1)
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+```
+*(Using `.\.venv\Scripts\...` directly avoids PowerShell script-execution policy errors.)*
+
+#### 4. Setup and run the Frontend (PowerShell Terminal 2)
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open **`http://localhost:5173`** in your browser.
+
+---
+
+### Optional: Dedicated Celery Worker (Background Queue Mode)
+By default, `CELERY_ALWAYS_EAGER=true` in `.env` executes async billing jobs cleanly inside the backend process so everything works even without a separate worker. To route jobs through **Redis + Celery** in production:
+1. Ensure Redis is running (`docker compose up -d redis`).
+2. Set `CELERY_ALWAYS_EAGER=false` in `.env`.
+3. Start the worker:
+   - **Linux**: `cd backend && .venv/bin/celery -A app.celery_app worker --loglevel=info`
+   - **Windows**: `cd backend && .\.venv\Scripts\celery.exe -A app.celery_app worker --loglevel=info --pool=solo`
+
+---
+
+## Demo Accounts (Password: `Veytrix2026!`)
+
+The login screen also includes **1-click role switcher buttons** for instant testing:
+
+| Role | Email | Access Scope |
+| :--- | :--- | :--- |
+| `admin` | `admin@veytrix.local` | Complete system access + User/RBAC management |
+| `billing_officer` | `billing@veytrix.local` | Tariffs, versioning, adjustments, estimated bills, async jobs |
+| `field_technician` | `tech@veytrix.local` | Meters, readings, IoT telemetry, simulator, field work orders |
+| `cashier` | `cashier@veytrix.local` | Payment recording, printable receipts, daily reconciliation |
+| `auditor` | `auditor@veytrix.local` | Read-only view across all ledgers + immutable audit logs |
+| `customer` | `elena.rostova@example.com` | Customer Self-Service Portal |
+
+---
+
+## Testing & Scale Scripts
+
+Run the automated backend test suite:
+- **Linux**: `cd backend && .venv/bin/pytest -v`
+- **Windows**: `cd backend && .\.venv\Scripts\pytest.exe -v`
+
+Simulate 10,000 households & batch billing:
+- **Linux**: `cd backend && .venv/bin/python scripts/seed_scale.py --count 10000 --generate-bills`
+- **Windows**: `cd backend && .\.venv\Scripts\python.exe scripts\seed_scale.py --count 10000 --generate-bills`
+
+Simulate live smart meter telemetry intervals + ML anomaly scan:
+- **Linux**: `cd backend && .venv/bin/python scripts/simulate_smart_meters.py --hours 24 --inject-anomaly --scan-anomalies`
+- **Windows**: `cd backend && .\.venv\Scripts\python.exe scripts\simulate_smart_meters.py --hours 24 --inject-anomaly --scan-anomalies`

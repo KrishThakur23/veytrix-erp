@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -8,7 +9,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, database_info, engine
 from app.routers import (
     anomalies,
     audit,
@@ -27,10 +28,23 @@ from app.seed import seed_demo_data
 from app.services.metrics import http_requests_total
 
 settings = get_settings()
+# uvicorn configures handlers for this logger, so the line shows in the server output.
+startup_logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    startup_logger.info(
+        "Database: mode=%s backend=%s url=%s (from %s)",
+        database_info.mode,
+        database_info.backend,
+        database_info.display_url,
+        database_info.source,
+    )
+    if database_info.fallback_reason:
+        startup_logger.warning(
+            "Using the local SQLite fallback because the %s.", database_info.fallback_reason
+        )
     Base.metadata.create_all(bind=engine)
     if settings.auto_seed_demo:
         db = SessionLocal()

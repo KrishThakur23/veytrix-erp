@@ -14,6 +14,9 @@ os.environ["AUTO_SEED_DEMO"] = "false"
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["CELERY_ALWAYS_EAGER"] = "true"
 os.environ["ENVIRONMENT"] = "development"
+# Never let a developer's .env point the test run at an online database.
+for _online_var in ("ONLINE_DATABASE_URL", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME"):
+    os.environ[_online_var] = ""
 # Keep uploaded test photos out of the real backend/uploads folder.
 os.environ["UPLOADS_DIR"] = tempfile.mkdtemp(prefix="veytrix-test-uploads-")
 

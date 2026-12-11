@@ -2,9 +2,9 @@ from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.config import get_settings
+from app.db_config import ResolvedDatabase, engine_kwargs, select_database
 
 
 class Base(DeclarativeBase):
@@ -13,15 +13,16 @@ class Base(DeclarativeBase):
 
 settings = get_settings()
 
-_engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
-if settings.database_url.startswith("sqlite"):
-    _engine_kwargs["connect_args"] = {"check_same_thread": False}
-    if settings.database_url in ("sqlite://", "sqlite:///:memory:"):
-        _engine_kwargs["poolclass"] = StaticPool
+# Online database if credentials are configured, otherwise the local DATABASE_URL (with an
+# optional SQLite fallback in development). The reachability check runs once, here.
+database_info: ResolvedDatabase = select_database(settings)
+database_mode: str = database_info.mode
+database_backend: str = database_info.backend
+database_display_url: str = database_info.display_url  # password masked
 
-engine = create_engine(settings.database_url, **_engine_kwargs)
+engine = create_engine(database_info.url, **engine_kwargs(database_info, settings))
 
-if settings.database_url.startswith("sqlite"):
+if database_info.is_sqlite:
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragma(dbapi_connection, _connection_record):  # type: ignore[no-untyped-def]
         cursor = dbapi_connection.cursor()

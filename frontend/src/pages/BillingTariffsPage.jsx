@@ -443,7 +443,12 @@ export function BillingTariffsPage({
                           {canBill && j.failed_reading_ids?.length > 0 ? (
                             <button
                               className="btn btn-amber btn-sm"
-                              onClick={() => api.retryBillingJob(j.id).then(() => loadJobs())}
+                              onClick={() =>
+                                api
+                                  .retryBillingJob(j.id)
+                                  .then(() => loadJobs())
+                                  .catch((err) => onToast(err.message))
+                              }
                             >
                               Retry Failed
                             </button>

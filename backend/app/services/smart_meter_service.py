@@ -14,6 +14,7 @@ from app.models import (
     ElectricityConnection,
     Meter,
     MeterReading,
+    MeterReadingReason,
     MeterStatus,
     MeterType,
     ReadingSource,
@@ -295,6 +296,7 @@ def rollup_telemetry_to_monthly_reading(
             select(MeterReading).where(
                 MeterReading.meter_id == m_id,
                 MeterReading.billing_period == billing_period,
+                MeterReading.reading_reason == MeterReadingReason.periodic,
             )
         ).scalar_one_or_none()
 

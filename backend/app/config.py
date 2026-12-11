@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repository root (…/veytrix-erp). The .env file lives here, so resolve it from this
@@ -64,6 +64,48 @@ class Settings(BaseSettings):
     auto_seed_demo: bool = True
     default_bill_due_days: int = 15
     uploads_dir: str = str(Path(__file__).resolve().parents[1] / "uploads")
+
+    # ---- SAP IS-U integration (off by default; see README "SAP IS-U integration") ----
+    # Master switch. While false nothing is queued or sent; the IS-U style business
+    # features (plausibility checks, dunning, move-in/move-out) work either way.
+    sap_isu_enabled: bool = False
+    # "mock" (deterministic in-process connector, no network) or "odata" (real SAP
+    # Gateway OData calls). "odata" without a base URL / credentials falls back to mock.
+    sap_isu_mode: str = "mock"
+    sap_isu_base_url: str = ""
+    # SAP logon client, sent as the `sap-client` query parameter (e.g. "100").
+    sap_isu_client: str = ""
+    sap_isu_username: str = ""
+    # SecretStr keeps the value out of reprs and logs; it is never returned by the API.
+    sap_isu_password: SecretStr = SecretStr("")
+    sap_isu_verify_ssl: bool = True
+    sap_isu_timeout_seconds: float = 15.0
+    sap_isu_company_code: str = ""
+    # IS-U division of the installations/contracts; "01" is electricity in the standard.
+    sap_isu_division: str = "01"
+    sap_isu_country: str = ""
+    sap_isu_currency: str = "USD"
+    # OData service root and per-object entity set overrides (JSON object, e.g.
+    # {"BusinessPartner": "/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner"}).
+    # Service and entity set names differ per SAP release and customer; match them to
+    # the target system before switching to "odata".
+    sap_isu_service_path: str = "/sap/opu/odata/sap/ZISU_INTEGRATION_SRV"
+    sap_isu_entity_set_overrides: str = ""
+    sap_isu_max_attempts: int = 5
+    sap_isu_retry_base_seconds: int = 60
+
+    # ---- IS-U style meter reading plausibility (implausible MR results) ----
+    # A reading is flagged when consumption is below expected*(1-lower%) or above
+    # expected*(1+upper%), expected = average daily consumption x days since last reading.
+    mr_plausibility_lower_tolerance_percent: float = 50.0
+    mr_plausibility_upper_tolerance_percent: float = 100.0
+    mr_plausibility_history_readings: int = 6
+
+    # ---- FI-CA style dunning procedure (days past due date per dunning level) ----
+    dunning_level1_days: int = 7
+    dunning_level2_days: int = 21
+    dunning_level3_days: int = 45
+    dunning_min_amount: float = 1.0
 
     model_config = SettingsConfigDict(
         env_file=str(_REPO_ROOT / ".env"),

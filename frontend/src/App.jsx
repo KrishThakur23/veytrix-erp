@@ -16,6 +16,8 @@ import {
   PanelLeftOpen,
   Radio,
   RefreshCw,
+  Database,
+  Link2,
   Shield,
   ShieldCheck,
   Users,
@@ -40,6 +42,8 @@ import { FieldOpsPage } from './pages/FieldOpsPage';
 import { MetersReadingsPage } from './pages/MetersReadingsPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { SmartMetersPage } from './pages/SmartMetersPage';
+import { SapIsuPage } from './pages/SapIsuPage';
+import { SystemSettingsPage } from './pages/SystemSettingsPage';
 import { UsersRbacPage } from './pages/UsersRbacPage';
 
 // Sidebar navigation.
@@ -127,6 +131,14 @@ const NAV_ITEMS = [
     roles: ['admin', 'billing_officer', 'cashier', 'auditor'],
   },
   {
+    key: 'sap_isu',
+    group: 'Billing & Revenue',
+    label: 'SAP IS-U Integration',
+    subtitle: 'SAP sync queue, dunning runs, implausible readings, and move-in / move-out',
+    icon: Link2,
+    roles: ['admin', 'billing_officer', 'auditor'],
+  },
+  {
     key: 'audit',
     group: 'Administration',
     label: 'Audit Trail',
@@ -141,6 +153,14 @@ const NAV_ITEMS = [
     subtitle: 'Manage employee roles, permissions, and customer portal accounts',
     icon: ShieldCheck,
     roles: ['admin'],
+  },
+  {
+    key: 'system',
+    group: 'Administration',
+    label: 'System & Database',
+    subtitle: 'Active database (local or online) and online connection testing',
+    icon: Database,
+    roles: ['admin', 'auditor'],
   },
 ];
 
@@ -767,6 +787,10 @@ export default function App() {
           {currentKey === 'audit' ? <AuditLogsPage onToast={showToast} /> : null}
 
           {currentKey === 'users' ? <UsersRbacPage onToast={showToast} /> : null}
+
+          {currentKey === 'sap_isu' ? <SapIsuPage currentUser={currentUser} onToast={showToast} /> : null}
+
+          {currentKey === 'system' ? <SystemSettingsPage currentUser={currentUser} onToast={showToast} /> : null}
         </main>
       </div>
 

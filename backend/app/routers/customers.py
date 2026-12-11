@@ -31,6 +31,7 @@ from app.schemas import (
     PaginatedResponse,
 )
 from app.services.audit import record_audit
+from app.services.sap_isu.hooks import notify_entity_changed
 from app.services.auth import EMPLOYEE_READ_ROLES, ensure_customer_access, require_roles
 from app.services.codes import generate_next_code
 from app.services.queries import (
@@ -153,6 +154,7 @@ def create_customer(
         after_state={"customer_code": customer.customer_code, "email": customer.email, "city": customer.city},
     )
     db.commit()
+    notify_entity_changed(db, "customer", customer.id, actor_email=actor.email)
     db.refresh(customer)
     return enrich_customers(db, [customer])[0]
 

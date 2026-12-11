@@ -22,6 +22,7 @@ from app.routers import (
     jobs,
     meters,
     payments,
+    sap_isu,
     smart_meters,
     system,
 )
@@ -127,3 +128,4 @@ app.include_router(billing.router)
 app.include_router(payments.router)
 app.include_router(jobs.router)
 app.include_router(system.router)
+app.include_router(sap_isu.router)

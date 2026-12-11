@@ -32,6 +32,7 @@ from app.schemas import (
     PaginatedResponse,
 )
 from app.services.audit import record_audit
+from app.services.sap_isu.hooks import notify_entity_changed
 from app.services.auth import EMPLOYEE_READ_ROLES, ensure_customer_access, require_roles
 from app.services.codes import generate_next_code
 from app.services.queries import serialize_connection
@@ -204,6 +205,7 @@ def create_connection(
         after_state={"account_number": conn.account_number, "tariff": tariff.code, "feeder_zone": conn.feeder_zone},
     )
     db.commit()
+    notify_entity_changed(db, "connection", conn.id, actor_email=actor.email)
     return serialize_connection(_load_connection(db, conn.id))
 
 

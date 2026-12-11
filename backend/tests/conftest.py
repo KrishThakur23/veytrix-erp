@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from collections.abc import Generator
 
 import pytest
@@ -12,6 +13,9 @@ from sqlalchemy.pool import StaticPool
 os.environ["AUTO_SEED_DEMO"] = "false"
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["CELERY_ALWAYS_EAGER"] = "true"
+os.environ["ENVIRONMENT"] = "development"
+# Keep uploaded test photos out of the real backend/uploads folder.
+os.environ["UPLOADS_DIR"] = tempfile.mkdtemp(prefix="veytrix-test-uploads-")
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
@@ -46,6 +50,10 @@ def db_session() -> Generator[Session, None, None]:
 
 @pytest.fixture()
 def client(db_session: Session) -> Generator[TestClient, None, None]:
+    from app.routers.auth import reset_login_throttle
+
+    reset_login_throttle()
+
     def _override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
@@ -90,3 +98,8 @@ def auditor_headers(client: TestClient) -> dict[str, str]:
 @pytest.fixture()
 def customer_headers(client: TestClient) -> dict[str, str]:
     return _login_headers(client, "elena.rostova@example.com")
+
+
+@pytest.fixture()
+def other_customer_headers(client: TestClient) -> dict[str, str]:
+    return _login_headers(client, "aarav.mehta@example.com")

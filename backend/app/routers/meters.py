@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import math
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -18,6 +19,7 @@ from app.models import (
     ElectricityConnection,
     Meter,
     MeterReading,
+    MeterReadingReason,
     MeterStatus,
     MeterType,
     User,
@@ -32,11 +34,14 @@ from app.schemas import (
     PaginatedResponse,
 )
 from app.services.audit import record_audit
+from app.services.meter_plausibility import evaluate_reading_plausibility
+from app.services.sap_isu.hooks import notify_entity_changed
 from app.services.auth import EMPLOYEE_READ_ROLES, ensure_customer_access, require_roles
 from app.services.codes import generate_next_code
 from app.services.queries import serialize_meter, serialize_reading
 
 router = APIRouter(prefix="/api/v1/meters", tags=["Meters & Readings"])
+logger = logging.getLogger(__name__)
 
 
 def _load_meter(db: Session, meter_id: int) -> Meter:
@@ -217,6 +222,7 @@ def create_meter(
             detail="Meter assignment conflicts with an existing meter.",
         ) from exc
 
+    notify_entity_changed(db, "meter", meter.id, actor_email=actor.email)
     return serialize_meter(_load_meter(db, meter.id))
 
 
@@ -445,6 +451,7 @@ def record_meter_reading(
         select(MeterReading.id).where(
             MeterReading.meter_id == meter.id,
             MeterReading.billing_period == payload.billing_period,
+            MeterReading.reading_reason == MeterReadingReason.periodic,
         )
     ).scalar_one_or_none()
     if existing_period is not None:
@@ -507,7 +514,15 @@ def record_meter_reading(
         before_state={"last_reading_kwh": previous_kwh},
         after_state={"current_reading_kwh": current_kwh, "consumption_kwh": consumption_kwh},
     )
+    # IS-U style plausibility check: flags (never blocks) unusual consumption.
+    check = None
+    try:
+        check = evaluate_reading_plausibility(db, reading)
+    except Exception:  # noqa: BLE001 - the reading itself must still be saved
+        logger.exception("Plausibility check failed for meter reading %s", reading.id)
+    plausibility = (check.status, check.reason) if check is not None else (None, None)
     db.commit()
+    notify_entity_changed(db, "meter_reading", reading.id, actor_email=actor.email)
 
     loaded = db.execute(
         select(MeterReading)
@@ -517,4 +532,6 @@ def record_meter_reading(
         )
         .where(MeterReading.id == reading.id)
     ).scalar_one()
-    return serialize_reading(loaded)
+    out = serialize_reading(loaded)
+    out.plausibility_status, out.plausibility_reason = plausibility
+    return out

@@ -21,6 +21,7 @@ from app.routers import (
     jobs,
     meters,
     payments,
+    sap_isu,
     smart_meters,
 )
 from app.seed import seed_demo_data
@@ -111,3 +112,4 @@ app.include_router(field_ops.router)
 app.include_router(billing.router)
 app.include_router(payments.router)
 app.include_router(jobs.router)
+app.include_router(sap_isu.router)

@@ -216,3 +216,21 @@ def execute_billing_job_sync(
 @celery_app.task(name="veytrix.run_billing_job")
 def celery_run_billing_job(job_id: int, reading_ids: list[int] | None = None) -> None:
     execute_billing_job_sync(job_id, reading_ids=reading_ids)
+
+
+@celery_app.task(name="veytrix.process_sap_isu_outbox")
+def celery_process_sap_isu_outbox(limit: int = 100) -> dict:
+    """Push due SAP IS-U sync jobs. Schedule it (e.g. Celery beat every minute) once
+    SAP_ISU_ENABLED=true; it does nothing while the integration is disabled."""
+    from app.config import get_settings
+    from app.services.sap_isu.service import process_outbox
+
+    if not get_settings().sap_isu_enabled:
+        return {"processed": 0, "skipped": "SAP_ISU_ENABLED is false"}
+    db = SessionLocal()
+    try:
+        result = process_outbox(db, limit=limit)
+        db.commit()
+        return result
+    finally:
+        db.close()

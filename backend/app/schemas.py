@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,11 +18,15 @@ from app.models import (
     ConnectionStatus,
     ConnectionType,
     CustomerStatus,
+    DunningNoticeStatus,
+    MeterReadingReason,
     MeterStatus,
     MeterType,
     PaymentMethod,
     PaymentStatus,
+    PlausibilityStatus,
     ReadingSource,
+    SapIsuSyncStatus,
     TariffBillingModel,
     TelemetrySource,
     UserRole,
@@ -398,6 +402,9 @@ class MeterReadingOut(BaseModel):
     peak_demand_kw: Decimal | None = None
     is_estimated: bool = False
     reading_source: ReadingSource
+    reading_reason: MeterReadingReason = MeterReadingReason.periodic
+    plausibility_status: PlausibilityStatus | None = None
+    plausibility_reason: str | None = None
     recorded_by: str
     notes: str | None
     is_billed: bool
@@ -838,3 +845,200 @@ class CustomerAccountSummaryOut(BaseModel):
     work_orders: list[WorkOrderOut] = []
     anomalies: list[AnomalyAlertOut] = []
     audit_logs: list[AuditLogOut] = []
+
+
+# ---------------- SAP IS-U Integration & IS-U Style Process Schemas ----------------
+
+class SapIsuStatusOut(BaseModel):
+    enabled: bool
+    configured_mode: str
+    effective_mode: str
+    fallback_reason: str | None = None
+    base_url_host: str | None = None
+    sap_client: str | None = None
+    company_code: str | None = None
+    division: str
+    credentials_configured: bool
+    verify_ssl: bool
+    timeout_seconds: float
+    queue_counts: dict[str, int]
+    last_successful_sync_at: datetime | None = None
+    last_error: str | None = None
+    link_count: int
+    connection_probe: dict[str, Any] | None = None
+
+
+class SapIsuLinkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    local_entity_type: str
+    local_entity_id: int
+    sap_object_type: str
+    sap_key: str
+    last_synced_at: datetime
+    created_at: datetime
+
+
+class SapIsuSyncJobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    entity_type: str
+    entity_id: int
+    operation: str
+    payload: dict[str, Any] | None = None
+    status: SapIsuSyncStatus
+    attempts: int
+    next_attempt_at: datetime
+    last_error: str | None = None
+    sap_key: str | None = None
+    requested_by: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None = None
+
+
+class SapIsuProcessResultOut(BaseModel):
+    processed: int
+    succeeded: int
+    failed: int
+    dead: int
+    waiting: int
+    effective_mode: str
+    job_ids: list[int]
+
+
+class SapIsuSyncRequestOut(BaseModel):
+    job: SapIsuSyncJobOut
+    queued_job_ids: list[int]
+    process_result: SapIsuProcessResultOut | None = None
+
+
+class DunningRunRequest(BaseModel):
+    as_of_date: date | None = None
+
+
+class DunningNoticeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    notice_number: str
+    bill_id: int
+    invoice_number: str | None = None
+    bill_status: BillStatus | None = None
+    customer_id: int
+    customer_name: str | None = None
+    connection_id: int
+    connection_account_number: str | None = None
+    dunning_level: int
+    level_label: str
+    days_overdue: int
+    amount_due: Decimal
+    status: DunningNoticeStatus
+    work_order_id: int | None = None
+    run_reference: str
+    issued_by_email: str | None = None
+    issued_at: datetime
+    cleared_at: datetime | None = None
+
+
+class DunningRunOut(BaseModel):
+    run_reference: str
+    as_of_date: date
+    bills_evaluated: int
+    notices_created: int
+    notices_by_level: dict[str, int]
+    work_orders_created: list[str]
+    cleared_notices: int
+    notices: list[DunningNoticeOut]
+
+
+class PlausibilityCheckOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    meter_reading_id: int
+    connection_id: int
+    connection_account_number: str | None = None
+    customer_name: str | None = None
+    meter_serial: str | None = None
+    billing_period: str | None = None
+    reading_date: date | None = None
+    reading_reason: MeterReadingReason | None = None
+    current_reading_kwh: Decimal | None = None
+    status: PlausibilityStatus
+    days_since_last_reading: int | None = None
+    avg_daily_kwh: Decimal | None = None
+    expected_kwh: Decimal | None = None
+    lower_limit_kwh: Decimal | None = None
+    upper_limit_kwh: Decimal | None = None
+    actual_kwh: Decimal
+    deviation_percent: Decimal | None = None
+    reason: str
+    original_reading_kwh: Decimal | None = None
+    resolution_note: str | None = None
+    resolved_at: datetime | None = None
+    checked_at: datetime
+
+
+class PlausibilityResolveRequest(BaseModel):
+    action: Literal["approve", "correct"]
+    corrected_reading_kwh: Decimal | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class MoveInMeterSpec(BaseModel):
+    meter_type: MeterType = MeterType.single_phase
+    manufacturer: str = Field(min_length=1, max_length=100)
+    model_number: str = Field(min_length=1, max_length=100)
+    multiplier: Decimal = Field(default=Decimal("1.00"), gt=0)
+    meter_serial: str | None = Field(default=None, max_length=64)
+
+
+class MoveInRequest(BaseModel):
+    customer_id: int
+    move_in_date: date
+    initial_reading_kwh: Decimal = Field(ge=0)
+    premise_connection_id: int | None = None
+    connection_type: ConnectionType | None = None
+    service_address: str | None = Field(default=None, max_length=255)
+    feeder_zone: str | None = Field(default=None, max_length=100)
+    sanctioned_load_kw: Decimal | None = Field(default=None, gt=0)
+    tariff_plan_id: int | None = None
+    meter_id: int | None = None
+    new_meter: MoveInMeterSpec | None = None
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class MoveInOut(BaseModel):
+    connection: ConnectionOut
+    meter_id: int
+    meter_serial: str
+    move_in_reading_id: int
+    initial_reading_kwh: Decimal
+    sap_sync_queued: bool
+
+
+class MoveOutRequest(BaseModel):
+    connection_id: int
+    move_out_date: date
+    final_reading_kwh: Decimal | None = Field(default=None, ge=0)
+    reason: str | None = Field(default=None, max_length=200)
+    generate_final_bill: bool = True
+
+
+class MoveOutOut(BaseModel):
+    connection_id: int
+    account_number: str
+    status: ConnectionStatus
+    final_reading_id: int | None = None
+    final_reading_kwh: Decimal | None = None
+    consumption_kwh: Decimal | None = None
+    plausibility_status: PlausibilityStatus | None = None
+    final_billing_status: str
+    final_billing_note: str | None = None
+    final_bill_id: int | None = None
+    final_invoice_number: str | None = None
+    final_bill_total: Decimal | None = None
+    sap_sync_queued: bool

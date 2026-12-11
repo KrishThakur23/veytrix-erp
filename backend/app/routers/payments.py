@@ -43,6 +43,7 @@ from app.services.codes import generate_next_code
 from app.services.events_bus import event_bus
 from app.services.metrics import payments_recorded_total
 from app.services.queries import enrich_customers, serialize_payment
+from app.services.sap_isu.hooks import notify_entity_changed
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Payments & Reconciliation"])
 
@@ -187,6 +188,7 @@ def create_payment(
             ) from exc
 
     if not replayed:
+        notify_entity_changed(db, "payment", payment.id, actor_email=actor.email)
         payments_recorded_total.labels(method=payload.payment_method.value).inc()
         event_bus.publish(
             "payment_recorded",

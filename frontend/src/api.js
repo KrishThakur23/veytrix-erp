@@ -221,4 +221,10 @@ export const api = {
   getReconciliation: (params) => request(`/api/v1/payments/reconciliation${buildQuery(params)}`),
   createReconciliationBatch: (data) =>
     request('/api/v1/payments/reconciliation/batches', { method: 'POST', body: JSON.stringify(data) }),
+
+  // System administration (database)
+  getDatabaseInfo: () => request('/api/v1/system/database'),
+  // Credentials are only tested server-side; they are never stored.
+  testDatabaseConnection: (data) =>
+    request('/api/v1/system/database/test', { method: 'POST', body: JSON.stringify(data) }),
 };

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Repository root (…/veytrix-erp). The .env file lives here, so resolve it from this
@@ -24,9 +24,34 @@ class Settings(BaseSettings):
     utility_name: str = "MetroGrid Power Distribution Co."
     utility_tax_id: str = "UTL-REG-90421"
     utility_address: str = "400 Energy Plaza, Grid Operations Center, Sector 7"
+    # Local database (docker-compose PostgreSQL by default). Used whenever no online
+    # database credentials are set below.
     database_url: str = (
         "postgresql+psycopg://erp_user:erp_password@localhost:5432/electricity_erp"
     )
+    # --- Online (hosted) database, optional. See app/db_config.py for the resolution order.
+    # Either a full URL from the provider (postgres://, postgresql://, postgresql+psycopg://,
+    # mysql+pymysql://) ...
+    online_database_url: str | None = None
+    # ... or discrete fields. All of DB_HOST, DB_USER, DB_PASSWORD and DB_NAME must be set.
+    db_engine: str = "postgresql"  # "postgresql" or "mysql" (mysql needs PyMySQL installed)
+    db_host: str | None = None
+    db_port: int | None = None
+    db_name: str | None = None
+    db_user: str | None = None
+    db_password: str | None = None
+    # TLS for online databases (libpq sslmode: disable, require, verify-ca, verify-full).
+    db_sslmode: str = "require"
+    db_ssl_root_cert: str | None = None
+    db_connect_timeout: int = 10
+    # Connection pool for server databases (PostgreSQL/MySQL, local or online).
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_recycle: int = 1800
+    # Development convenience: when no online credentials are set and the local DATABASE_URL
+    # server can't be reached at startup, use the SQLite file backend/local_veytrix.db.
+    # Always off in production, and never used when online credentials are set.
+    local_db_fallback: bool = True
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/1"
@@ -46,9 +71,42 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @field_validator(
+        "online_database_url",
+        "db_host",
+        "db_port",
+        "db_name",
+        "db_user",
+        "db_password",
+        "db_ssl_root_cert",
+        mode="before",
+    )
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        """Treat `DB_HOST=` (empty) like an unset variable."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() in {"production", "prod"}
+
+    @property
+    def online_database_configured(self) -> bool:
+        """True when any online database credential is set (full URL or DB_* fields)."""
+        return bool(
+            self.online_database_url
+            or self.db_host
+            or self.db_user
+            or self.db_password
+            or self.db_name
+        )
+
+    @property
+    def local_db_fallback_enabled(self) -> bool:
+        """The SQLite fallback is a development aid only; production must fail loudly."""
+        return self.local_db_fallback and not self.is_production
 
     @model_validator(mode="after")
     def _check_production_safety(self) -> "Settings":

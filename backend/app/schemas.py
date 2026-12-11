@@ -838,3 +838,56 @@ class CustomerAccountSummaryOut(BaseModel):
     work_orders: list[WorkOrderOut] = []
     anomalies: list[AnomalyAlertOut] = []
     audit_logs: list[AuditLogOut] = []
+
+
+# --- System / database administration ---------------------------------------------------
+
+
+class DatabaseMigrationStatus(BaseModel):
+    current_revision: str | None = None
+    head_revision: str | None = None
+    at_head: bool | None = None
+    note: str | None = None
+
+
+class DatabaseInfoOut(BaseModel):
+    mode: str  # "online" | "local" | "local-sqlite-fallback"
+    source: str
+    backend: str
+    driver: str
+    display_url: str  # password always masked
+    sslmode: str | None = None
+    online_configured: bool
+    local_fallback_enabled: bool
+    fallback_reason: str | None = None
+    server_version: str | None = None
+    migrations: DatabaseMigrationStatus | None = None
+    pool: dict[str, Any] | None = None
+
+
+class DatabaseTestRequest(BaseModel):
+    """Either `url`, or `host` + `name` + `user` (+ `password`). Nothing here is stored.
+
+    Deliberately no length/format constraints on `url` and `password`: a validation error
+    would echo the raw input (and so the password) back in the 422 response.
+    """
+
+    url: str | None = Field(default=None, repr=False)  # repr=False: keep it out of logs
+    engine: str = "postgresql"
+    host: str | None = None
+    port: int | None = Field(default=None, ge=1, le=65535)
+    name: str | None = None
+    user: str | None = None
+    password: str | None = Field(default=None, repr=False)
+    sslmode: str | None = "require"
+    connect_timeout: int = Field(default=5, ge=1, le=15)
+
+
+class DatabaseTestResult(BaseModel):
+    ok: bool
+    backend: str | None = None
+    display_url: str | None = None  # password masked
+    server_version: str | None = None
+    latency_ms: int | None = None
+    error: str | None = None  # password masked
+    message: str

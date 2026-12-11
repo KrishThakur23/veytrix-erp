@@ -65,9 +65,14 @@ app.add_middleware(
 async def record_prometheus_http_metrics(request: Request, call_next):  # type: ignore[no-untyped-def]
     response = await call_next(request)
     if request.url.path != "/metrics":
+        # Label by the route template (e.g. /api/v1/bills/{bill_id}), not the raw URL.
+        # Raw paths put every id into its own time series and make Prometheus memory
+        # grow without bound; unmatched paths (404 scans) are grouped together.
+        route = request.scope.get("route")
+        path_label = getattr(route, "path", None) or "unmatched"
         http_requests_total.labels(
             method=request.method,
-            path=request.url.path,
+            path=path_label,
             status_code=str(response.status_code),
         ).inc()
     return response

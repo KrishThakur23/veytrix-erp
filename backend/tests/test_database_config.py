@@ -1,4 +1,4 @@
-"""Online vs. local database selection and fallback rules.
+"""Online vs. local database selection, fallback rules, and the /system database endpoints.
 
 Resolution is tested through the pure functions in app.db_config with an injected probe,
 so no module reloads and no network connections are needed.
@@ -270,3 +270,147 @@ def test_online_success_is_used() -> None:
         make_settings(online_database_url="postgresql://u:p@h.example.com/db"), probe=probe
     )
     assert resolved.mode == MODE_ONLINE
+
+
+# ------------------------------------------------------------------------ endpoints
+
+
+@pytest.fixture(autouse=True)
+def _reset_test_throttle() -> None:
+    from app.routers.system import reset_database_test_throttle
+
+    reset_database_test_throttle()
+
+
+def test_database_info_rbac(client, admin_headers, auditor_headers, billing_headers, customer_headers) -> None:  # type: ignore[no-untyped-def]
+    assert client.get("/api/v1/system/database").status_code == 401
+    assert client.get("/api/v1/system/database", headers=billing_headers).status_code == 403
+    assert client.get("/api/v1/system/database", headers=customer_headers).status_code == 403
+    assert client.get("/api/v1/system/database", headers=auditor_headers).status_code == 200
+
+    res = client.get("/api/v1/system/database", headers=admin_headers)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["mode"] == "local"
+    assert body["backend"] == "sqlite"
+    assert body["display_url"] == "sqlite://"
+    assert body["server_version"].startswith("sqlite ")
+    assert body["online_configured"] is False
+
+
+def test_database_info_never_leaks_password(client, admin_headers, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from app.db_config import ResolvedDatabase, online_connect_args
+    from app.routers import system
+
+    url = build_url_from_parts(
+        engine="postgresql", host="db.example.com", port=5432, name="erp", user="app", password=ONLINE_PASSWORD
+    )
+    fake = ResolvedDatabase(
+        url=url,
+        mode=MODE_ONLINE,
+        source="DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD",
+        connect_args=online_connect_args(url, sslmode="require", ssl_root_cert=None, connect_timeout=5),
+    )
+    monkeypatch.setattr(system, "database_info", fake)
+    res = client.get("/api/v1/system/database", headers=admin_headers)
+    assert res.status_code == 200
+    assert "s3cr3t" not in res.text
+    body = res.json()
+    assert body["mode"] == "online"
+    assert body["sslmode"] == "require"
+    assert body["display_url"] == "postgresql+psycopg://app:***@db.example.com:5432/erp"
+
+
+def test_database_test_requires_admin(client, auditor_headers, billing_headers) -> None:  # type: ignore[no-untyped-def]
+    payload = {"url": "sqlite://"}
+    assert client.post("/api/v1/system/database/test", json=payload).status_code == 401
+    assert client.post("/api/v1/system/database/test", json=payload, headers=auditor_headers).status_code == 403
+    assert client.post("/api/v1/system/database/test", json=payload, headers=billing_headers).status_code == 403
+
+
+def test_database_test_sqlite_succeeds_and_is_audited(client, admin_headers) -> None:  # type: ignore[no-untyped-def]
+    res = client.post("/api/v1/system/database/test", json={"url": "sqlite://"}, headers=admin_headers)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["ok"] is True
+    assert body["error"] is None
+    assert body["server_version"]
+    assert "not saved" in body["message"]
+
+    logs = client.get(
+        "/api/v1/audit-logs", params={"action": "system.database_test"}, headers=admin_headers
+    ).json()
+    assert logs["total"] == 1
+    assert logs["items"][0]["after_state"]["ok"] is True
+
+
+def test_database_test_bad_url_fails_with_masked_error(client, admin_headers) -> None:  # type: ignore[no-untyped-def]
+    # Port 1 on localhost: refused immediately, no external network involved.
+    url = f"postgresql://app:{ONLINE_PASSWORD.replace('@', '%40').replace('/', '%2F').replace('#', '%23')}@127.0.0.1:1/erp"
+    res = client.post(
+        "/api/v1/system/database/test",
+        json={"url": url, "sslmode": "disable", "connect_timeout": 2},
+        headers=admin_headers,
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["ok"] is False
+    assert body["error"]
+    assert "s3cr3t" not in res.text
+    assert body["display_url"] == "postgresql+psycopg://app:***@127.0.0.1:1/erp"
+
+    logs = client.get(
+        "/api/v1/audit-logs", params={"action": "system.database_test"}, headers=admin_headers
+    ).json()
+    assert "s3cr3t" not in str(logs)
+    assert logs["items"][0]["after_state"]["ok"] is False
+
+
+def test_database_test_discrete_fields_and_validation(client, admin_headers) -> None:  # type: ignore[no-untyped-def]
+    res = client.post(
+        "/api/v1/system/database/test",
+        json={
+            "host": "127.0.0.1",
+            "port": 1,
+            "name": "erp",
+            "user": "app",
+            "password": ONLINE_PASSWORD,
+            "sslmode": "disable",
+            "connect_timeout": 2,
+        },
+        headers=admin_headers,
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["ok"] is False
+    assert "s3cr3t" not in res.text
+
+    missing = client.post("/api/v1/system/database/test", json={"host": "h"}, headers=admin_headers)
+    assert missing.status_code == 422
+    sqlite_file = client.post(
+        "/api/v1/system/database/test", json={"url": "sqlite:////tmp/x.db"}, headers=admin_headers
+    )
+    assert sqlite_file.status_code == 422
+    bad_ssl = client.post(
+        "/api/v1/system/database/test",
+        json={"url": "postgresql://u:p@h/d", "sslmode": "sometimes"},
+        headers=admin_headers,
+    )
+    assert bad_ssl.status_code == 422
+    unescaped = client.post(
+        "/api/v1/system/database/test",
+        json={"url": "postgresql://u:p@ss@h/d"},
+        headers=admin_headers,
+    )
+    assert unescaped.status_code == 422
+    assert "ss@h" not in unescaped.text
+
+
+def test_database_test_is_rate_limited(client, admin_headers) -> None:  # type: ignore[no-untyped-def]
+    from app.routers.system import TEST_MAX_PER_WINDOW
+
+    for _ in range(TEST_MAX_PER_WINDOW):
+        assert client.post(
+            "/api/v1/system/database/test", json={"url": "sqlite://"}, headers=admin_headers
+        ).status_code == 200
+    res = client.post("/api/v1/system/database/test", json={"url": "sqlite://"}, headers=admin_headers)
+    assert res.status_code == 429

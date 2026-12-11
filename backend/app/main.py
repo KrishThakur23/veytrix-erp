@@ -23,6 +23,7 @@ from app.routers import (
     meters,
     payments,
     smart_meters,
+    system,
 )
 from app.seed import seed_demo_data
 from app.services.metrics import http_requests_total
@@ -125,3 +126,4 @@ app.include_router(field_ops.router)
 app.include_router(billing.router)
 app.include_router(payments.router)
 app.include_router(jobs.router)
+app.include_router(system.router)

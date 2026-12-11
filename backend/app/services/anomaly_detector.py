@@ -18,6 +18,7 @@ from app.models import (
     ElectricityConnection,
     Meter,
     MeterReading,
+    MeterReadingReason,
     MeterStatus,
 )
 from app.services.events_bus import event_bus
@@ -51,6 +52,8 @@ def run_anomaly_detection_scan(db: Session) -> tuple[int, int, int]:
     readings = list(
         db.execute(
             select(MeterReading)
+            # Move-in readings are zero-consumption baselines, not usage samples.
+            .where(MeterReading.reading_reason != MeterReadingReason.move_in)
             .order_by(MeterReading.connection_id.asc(), MeterReading.billing_period.asc())
         ).scalars()
     )

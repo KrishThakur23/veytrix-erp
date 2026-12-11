@@ -86,6 +86,36 @@ class ReadingSource(str, enum.Enum):
     estimated = "estimated"
 
 
+class MeterReadingReason(str, enum.Enum):
+    """Why a reading was taken (IS-U "meter reading reason")."""
+
+    periodic = "periodic"
+    move_in = "move_in"
+    move_out = "move_out"
+    interim = "interim"
+
+
+class PlausibilityStatus(str, enum.Enum):
+    plausible = "plausible"
+    implausible = "implausible"
+    no_history = "no_history"
+    approved = "approved"
+    corrected = "corrected"
+
+
+class DunningNoticeStatus(str, enum.Enum):
+    issued = "issued"
+    cleared = "cleared"
+
+
+class SapIsuSyncStatus(str, enum.Enum):
+    pending = "pending"
+    waiting = "waiting"
+    success = "success"
+    failed = "failed"
+    dead = "dead"
+
+
 class TariffBillingModel(str, enum.Enum):
     tiered = "tiered"
     time_of_use = "time_of_use"
@@ -508,6 +538,15 @@ class MeterReading(Base):
     )
     recorded_by: Mapped[str] = mapped_column(String(100), default="Field Operator", nullable=False)
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Periodic readings stay unique per meter and billing period (partial unique index
+    # below); move-in / move-out readings may share a period, e.g. a mid-month tenant
+    # change or several tenant changes on one meter within a month.
+    reading_reason: Mapped[MeterReadingReason] = mapped_column(
+        _enum_col(MeterReadingReason, length=20),
+        default=MeterReadingReason.periodic,
+        server_default=MeterReadingReason.periodic.value,
+        nullable=False,
+    )
     is_billed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -516,7 +555,14 @@ class MeterReading(Base):
     bills: Mapped[list[Bill]] = relationship(back_populates="meter_reading")
 
     __table_args__ = (
-        UniqueConstraint("meter_id", "billing_period", name="uq_meter_reading_period"),
+        Index(
+            "uq_periodic_meter_reading_period",
+            "meter_id",
+            "billing_period",
+            unique=True,
+            postgresql_where=text("reading_reason = 'periodic'"),
+            sqlite_where=text("reading_reason = 'periodic'"),
+        ),
     )
 
 
@@ -851,3 +897,133 @@ class BillingJob(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class MeterReadingPlausibility(Base):
+    """Result of the IS-U style plausibility check for one meter reading."""
+
+    __tablename__ = "meter_reading_plausibility"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    meter_reading_id: Mapped[int] = mapped_column(
+        ForeignKey("meter_readings.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("electricity_connections.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[PlausibilityStatus] = mapped_column(
+        _enum_col(PlausibilityStatus, length=20), nullable=False, index=True
+    )
+    days_since_last_reading: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    avg_daily_kwh: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    expected_kwh: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    lower_limit_kwh: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    upper_limit_kwh: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    actual_kwh: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    deviation_percent: Mapped[Decimal | None] = mapped_column(Numeric(9, 2), nullable=True)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_reading_kwh: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resolved_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    meter_reading: Mapped[MeterReading] = relationship()
+
+
+class DunningNotice(Base):
+    """One dunning notice per overdue bill and dunning level (FI-CA dunning history)."""
+
+    __tablename__ = "dunning_notices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    notice_number: Mapped[str] = mapped_column(String(40), unique=True, index=True, nullable=False)
+    bill_id: Mapped[int] = mapped_column(
+        ForeignKey("bills.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    customer_id: Mapped[int] = mapped_column(
+        ForeignKey("customers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("electricity_connections.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    dunning_level: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    level_label: Mapped[str] = mapped_column(String(40), nullable=False)
+    days_overdue: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_due: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[DunningNoticeStatus] = mapped_column(
+        _enum_col(DunningNoticeStatus, length=20),
+        default=DunningNoticeStatus.issued,
+        nullable=False,
+        index=True,
+    )
+    work_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("field_work_orders.id", ondelete="SET NULL"), nullable=True
+    )
+    run_reference: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    issued_by_email: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    bill: Mapped[Bill] = relationship()
+    customer: Mapped[Customer] = relationship()
+    connection: Mapped[ElectricityConnection] = relationship()
+
+    __table_args__ = (
+        UniqueConstraint("bill_id", "dunning_level", name="uq_dunning_bill_level"),
+    )
+
+
+class SapIsuObjectLink(Base):
+    """Cross-reference between a local record and the SAP IS-U object created for it."""
+
+    __tablename__ = "sap_isu_object_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    local_entity_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    local_entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    sap_object_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    sap_key: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    last_synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "local_entity_type",
+            "local_entity_id",
+            "sap_object_type",
+            name="uq_sap_isu_link_local_object",
+        ),
+    )
+
+
+class SapIsuSyncJob(Base):
+    """Outbox entry: one local record (and operation) to push to SAP IS-U."""
+
+    __tablename__ = "sap_isu_sync_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    operation: Mapped[str] = mapped_column(String(20), default="upsert", nullable=False)
+    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[SapIsuSyncStatus] = mapped_column(
+        _enum_col(SapIsuSyncStatus, length=20),
+        default=SapIsuSyncStatus.pending,
+        nullable=False,
+        index=True,
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False, index=True
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sap_key: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    requested_by: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { ShieldCheck, Zap, UserCheck } from 'lucide-react';
 import { api, setAuthToken } from '../api';
 
+// The one-click personas and the shared demo password are only shown in local
+// development (`npm run dev`) or when a build sets VITE_DEMO_MODE=true. A production
+// build no longer advertises working credentials on its sign-in page.
+const DEMO_MODE = import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
+const DEMO_PASSWORD = 'Veytrix2026!';
+
 const DEMO_PERSONAS = [
   {
     label: 'System Admin',
@@ -42,8 +48,8 @@ const DEMO_PERSONAS = [
 ];
 
 export function LoginScreen({ onLoggedIn }) {
-  const [email, setEmail] = useState('admin@veytrix.local');
-  const [password, setPassword] = useState('Veytrix2026!');
+  const [email, setEmail] = useState(DEMO_MODE ? 'admin@veytrix.local' : '');
+  const [password, setPassword] = useState(DEMO_MODE ? DEMO_PASSWORD : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -79,16 +85,16 @@ export function LoginScreen({ onLoggedIn }) {
       <div
         style={{
           width: '100%',
-          maxWidth: 920,
+          maxWidth: DEMO_MODE ? 920 : 460,
           background: '#ffffff',
           borderRadius: 16,
           boxShadow: '0 24px 60px rgba(0,0,0,0.32)',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: DEMO_MODE ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
           overflow: 'hidden',
         }}
       >
-        <div style={{ padding: 32, borderRight: '1px solid var(--border)' }}>
+        <div style={{ padding: 32, borderRight: DEMO_MODE ? '1px solid var(--border)' : 'none' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
             <div className="brand-icon">
               <Zap size={20} />
@@ -114,6 +120,7 @@ export function LoginScreen({ onLoggedIn }) {
               <input
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -123,6 +130,7 @@ export function LoginScreen({ onLoggedIn }) {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -133,13 +141,14 @@ export function LoginScreen({ onLoggedIn }) {
           </form>
         </div>
 
+        {DEMO_MODE ? (
         <div style={{ padding: 28, background: 'var(--bg-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 6 }}>
             <UserCheck size={17} color="var(--accent)" />
             Quick RBAC Role & Portal Switcher
           </div>
           <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-            1-click sign-in (demo password: <span className="mono">Veytrix2026!</span>) to test
+            1-click sign-in (demo password: <span className="mono">{DEMO_PASSWORD}</span>) to test
             role permissions and the customer self-service portal:
           </p>
 
@@ -149,7 +158,7 @@ export function LoginScreen({ onLoggedIn }) {
                 key={p.email}
                 type="button"
                 disabled={busy}
-                onClick={() => performLogin(p.email, 'Veytrix2026!')}
+                onClick={() => performLogin(p.email, DEMO_PASSWORD)}
                 style={{
                   textAlign: 'left',
                   padding: '10px 12px',
@@ -172,6 +181,7 @@ export function LoginScreen({ onLoggedIn }) {
             ))}
           </div>
         </div>
+        ) : null}
       </div>
     </div>
   );

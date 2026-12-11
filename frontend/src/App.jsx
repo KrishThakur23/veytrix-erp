@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Bolt,
@@ -147,7 +147,7 @@ export default function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setCurrentUser(null);
+      resetSession();
     });
     const token = getAuthToken();
     if (!token) {
@@ -161,7 +161,12 @@ export default function App() {
       .finally(() => setCheckingAuth(false));
   }, []);
 
-  const refreshCore = (overrideFilters = dashFilters) => {
+  // Live-event handlers are created once per login, so read the current filters through a
+  // ref; otherwise every SSE event refreshes the dashboard with the filters from login time.
+  const dashFiltersRef = useRef(dashFilters);
+  dashFiltersRef.current = dashFilters;
+
+  const refreshCore = (overrideFilters = dashFiltersRef.current) => {
     api
       .health()
       .then((res) => setHealth(res))
@@ -208,15 +213,33 @@ export default function App() {
         // ignore keepalives
       }
     };
+    es.onerror = () => {
+      // EventSource retries forever on its own. If the token has expired the retries all
+      // fail with 401, so check the session once and sign out instead of looping.
+      // (A 401 from /auth/me clears the token and signs out; a plain network error doesn't,
+      // so the stream keeps retrying until the API is back.)
+      if (es.readyState === EventSource.CLOSED || es.readyState === EventSource.CONNECTING) {
+        api.me().catch(() => {
+          if (!getAuthToken()) es.close();
+        });
+      }
+    };
     return () => es.close();
   }, [currentUser]);
 
-  const handleLogout = () => {
+  const resetSession = () => {
     setAuthToken('');
     setCurrentUser(null);
     setSummary(null);
     setLiveJobEvent(null);
+    setInvoiceModalBillId(null);
+    setReceiptModalPaymentId(null);
+    setPrefillPayment(null);
+    setShowWorkflowWizard(false);
+    setActivePage('dashboard');
   };
+
+  const handleLogout = resetSession;
 
   const handlePayFromBill = (bill) => {
     setInvoiceModalBillId(null);

@@ -74,6 +74,24 @@ async function request(path, options = {}) {
   return res.json();
 }
 
+// Inspection photos need the bearer token, which a plain <a href> can't send. Fetch the
+// file with the token and open it from a temporary blob URL instead.
+export async function openProtectedFile(path) {
+  if (!path || !path.startsWith('/api/')) throw new Error('Invalid file link.');
+  const token = getAuthToken();
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401) {
+    setAuthToken('');
+    if (onUnauthorizedCallback) onUnauthorizedCallback();
+  }
+  if (!res.ok) throw new Error(`Could not open file (${res.status})`);
+  const blobUrl = URL.createObjectURL(await res.blob());
+  window.open(blobUrl, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
 export const api = {
   health: () => request('/health'),
 

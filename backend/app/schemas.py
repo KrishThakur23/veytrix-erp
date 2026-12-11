@@ -52,7 +52,7 @@ class LoginRequest(BaseModel):
 class UserCreate(BaseModel):
     email: str = Field(min_length=5, max_length=180)
     full_name: str = Field(min_length=2, max_length=160)
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
     role: UserRole
     customer_id: int | None = None
 
@@ -61,7 +61,7 @@ class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=160)
     role: UserRole | None = None
     is_active: bool | None = None
-    password: str | None = Field(default=None, min_length=6, max_length=128)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):

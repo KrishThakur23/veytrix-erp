@@ -20,6 +20,9 @@ export function CustomerPortalPage({
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('online_upi');
   const [paying, setPaying] = useState(false);
+  // One idempotency key per opened payment form, reused if the customer retries after a
+  // timeout, so a retry can't record the same payment twice.
+  const [payIdemKey, setPayIdemKey] = useState('');
 
   const [showComplaint, setShowComplaint] = useState(false);
   const [reqForm, setReqForm] = useState({
@@ -58,7 +61,7 @@ export function CustomerPortalPage({
     if (!payBill || !account) return;
     setPaying(true);
     try {
-      const idemKey = `portal-${account.customer.id}-${payBill.id}-${Date.now()}`;
+      const idemKey = payIdemKey || `portal-${account.customer.id}-${payBill.id}-${Date.now()}`;
       const payment = await api.recordPayment(
         {
           customer_id: account.customer.id,
@@ -105,14 +108,14 @@ export function CustomerPortalPage({
   };
 
   if (!account) {
-    return <p>Loading your electricity self-service portal...</p>;
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" /> Loading your electricity self-service portal...</div>;
   }
 
   const c = account.customer;
 
   return (
     <>
-      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      <div className="kpi-grid kpi-grid-4">
         <div className="kpi-card">
           <div className="kpi-header">Outstanding Balance</div>
           <div
@@ -125,7 +128,7 @@ export function CustomerPortalPage({
         </div>
         <div className="kpi-card">
           <div className="kpi-header">Account Credit</div>
-          <div className="kpi-value" style={{ color: 'var(--accent)' }}>
+          <div className="kpi-value text-accent">
             {formatCurrency(c.credit_balance)}
           </div>
           <div className="kpi-sub">Auto-applied to next bill</div>
@@ -152,13 +155,13 @@ export function CustomerPortalPage({
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 20 }}>
+      <div className="card mb-3">
         <div className="card-header">
           <div>
             <h3 className="card-title">My Electricity Consumption</h3>
             <p className="card-subtitle">Track hourly, daily, and monthly usage from your smart meter</p>
           </div>
-          <div className="tabs" style={{ marginBottom: 0 }}>
+          <div className="tabs mb-0">
             {['hourly', 'daily', 'monthly'].map((g) => (
               <button
                 key={g}
@@ -195,10 +198,10 @@ export function CustomerPortalPage({
               <tbody>
                 {account.bills.map((b) => (
                   <tr key={b.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{b.invoice_number}</td>
+                    <td className="mono fw-700">{b.invoice_number}</td>
                     <td className="mono">{b.billing_period}</td>
                     <td className="num">{formatKwh(b.consumption_kwh)}</td>
-                    <td className="num" style={{ fontWeight: 700 }}>{formatCurrency(b.balance_due)}</td>
+                    <td className="num fw-700">{formatCurrency(b.balance_due)}</td>
                     <td><StatusBadge value={b.status} /></td>
                     <td>
                       <div className="row-actions">
@@ -211,6 +214,11 @@ export function CustomerPortalPage({
                             onClick={() => {
                               setPayBill(b);
                               setPayAmount(String(b.balance_due));
+                              setPayIdemKey(
+                                `portal-${account.customer.id}-${b.id}-${Date.now()}-${Math.random()
+                                  .toString(36)
+                                  .slice(2, 8)}`
+                              );
                             }}
                           >
                             <CreditCard size={13} /> Pay
@@ -242,11 +250,11 @@ export function CustomerPortalPage({
               <tbody>
                 {account.payments.map((p) => (
                   <tr key={`pay-${p.id}`}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{p.receipt_number}</td>
+                    <td className="mono fw-700">{p.receipt_number}</td>
                     <td>
                       {labelize(p.payment_method)} · {formatDateTime(p.paid_at)}
                     </td>
-                    <td className="num" style={{ fontWeight: 700, color: 'var(--emerald)' }}>
+                    <td className="num fw-700 text-success">
                       {formatCurrency(p.amount)} <StatusBadge value={p.status} />
                     </td>
                     <td>
@@ -258,10 +266,10 @@ export function CustomerPortalPage({
                 ))}
                 {account.work_orders.map((w) => (
                   <tr key={`wo-${w.id}`}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{w.work_order_number}</td>
+                    <td className="mono fw-700">{w.work_order_number}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{w.title}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <div className="fw-600">{w.title}</div>
+                      <div className="cell-sub">
                         {labelize(w.request_type)} · {formatDate(w.created_at)}
                       </div>
                     </td>
@@ -280,7 +288,7 @@ export function CustomerPortalPage({
       {payBill ? (
         <Modal title={`Pay Invoice ${payBill.invoice_number}`} onClose={() => setPayBill(null)}>
           <form onSubmit={handlePaySubmit} className="form-grid">
-            <div className="alert alert-info full" style={{ marginBottom: 0 }}>
+            <div className="alert alert-info full mb-0">
               Billing Period: <strong>{payBill.billing_period}</strong> · Current Balance Due:{' '}
               <strong>{formatCurrency(payBill.balance_due)}</strong>
             </div>
@@ -303,7 +311,7 @@ export function CustomerPortalPage({
                 <option value="bank_transfer">Bank Transfer</option>
               </select>
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setPayBill(null)}>
                 Cancel
               </button>
@@ -360,7 +368,7 @@ export function CustomerPortalPage({
                 onChange={(e) => setReqForm({ ...reqForm, description: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowComplaint(false)}>
                 Cancel
               </button>

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -20,14 +23,45 @@ from app.services.auth import (
 
 router = APIRouter(tags=["Authentication & Users"])
 
+# Basic brute-force protection: after too many failed logins for one email from one client
+# address, further attempts are refused for a while. In-process only; put a shared limiter
+# (e.g. at the reverse proxy or in Redis) in front when running several API workers.
+LOGIN_MAX_FAILURES = 10
+LOGIN_WINDOW_SECONDS = 15 * 60
+_failed_logins: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+_failed_logins_lock = threading.Lock()
+
+
+def _recent_failures(key: tuple[str, str], now: float) -> deque[float]:
+    attempts = _failed_logins[key]
+    while attempts and now - attempts[0] > LOGIN_WINDOW_SECONDS:
+        attempts.popleft()
+    return attempts
+
+
+def reset_login_throttle() -> None:
+    with _failed_logins_lock:
+        _failed_logins.clear()
+
 
 @router.post("/api/v1/auth/login", response_model=TokenResponse)
 def login(
     payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 ) -> TokenResponse:
     email = payload.email.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    throttle_key = (client_ip, email)
+    now = time.monotonic()
+    with _failed_logins_lock:
+        if len(_recent_failures(throttle_key, now)) >= LOGIN_MAX_FAILURES:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed sign-in attempts. Please wait a few minutes and try again.",
+            )
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
     if not user or not verify_password(payload.password, user.password_hash):
+        with _failed_logins_lock:
+            _recent_failures(throttle_key, now).append(now)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
@@ -38,6 +72,8 @@ def login(
             detail="This user account is disabled.",
         )
 
+    with _failed_logins_lock:
+        _failed_logins.pop(throttle_key, None)
     user.last_login_at = datetime.now(timezone.utc)
     record_audit(
         db,
@@ -95,6 +131,10 @@ def create_user(
             raise HTTPException(
                 status_code=422, detail="Customer portal users must link to a valid customer_id."
             )
+    elif payload.customer_id is not None:
+        raise HTTPException(
+            status_code=422, detail="Only customer portal users can be linked to a customer_id."
+        )
 
     user = User(
         email=email,
@@ -132,6 +172,24 @@ def update_user(
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if user.id == actor.id and (
+        payload.is_active is False or (payload.role is not None and payload.role != UserRole.admin)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="You cannot disable your own account or remove your own admin role.",
+        )
+    new_role = payload.role if payload.role is not None else user.role
+    if new_role == UserRole.customer and not user.customer_id:
+        raise HTTPException(
+            status_code=422, detail="Customer portal users must be linked to a customer account."
+        )
+    if user.role == UserRole.customer and new_role != UserRole.customer:
+        raise HTTPException(
+            status_code=422,
+            detail="Customer portal accounts cannot be turned into staff accounts; create a new user.",
+        )
 
     before = {"role": user.role.value, "is_active": user.is_active, "full_name": user.full_name}
     if payload.full_name is not None:

@@ -118,8 +118,8 @@ export function CustomersPage({ onRefreshDashboard, onToast, onOpenInvoice, onOp
                 <th>Name & Contact</th>
                 <th>Service Location</th>
                 <th>Connections</th>
-                <th style={{ textAlign: 'right' }}>Outstanding</th>
-                <th style={{ textAlign: 'right' }}>Credit</th>
+                <th className="text-right">Outstanding</th>
+                <th className="text-right">Credit</th>
                 <th>Status</th>
                 <th></th>
               </tr>
@@ -127,29 +127,29 @@ export function CustomersPage({ onRefreshDashboard, onToast, onOpenInvoice, onOp
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Loading customers...
+                  <td className="table-empty" colSpan={8}>
+                    <span className="spinner" aria-hidden="true" /> Loading customers...
                   </td>
                 </tr>
               ) : data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <td className="table-empty" colSpan={8}>
                     No customers match the current filter.
                   </td>
                 </tr>
               ) : (
                 data.items.map((c) => (
                   <tr key={c.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{c.customer_code}</td>
+                    <td className="mono fw-700">{c.customer_code}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{c.full_name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      <div className="fw-600">{c.full_name}</div>
+                      <div className="text-sm text-muted">
                         {c.email} · {c.phone}
                       </div>
                     </td>
                     <td>
                       <div>{c.address}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      <div className="text-sm text-muted">
                         {c.city} {c.postal_code}
                       </div>
                     </td>
@@ -166,11 +166,11 @@ export function CustomersPage({ onRefreshDashboard, onToast, onOpenInvoice, onOp
                     >
                       {formatCurrency(c.outstanding_balance)}
                     </td>
-                    <td className="num" style={{ textAlign: 'right', color: 'var(--accent)' }}>
+                    <td className="num text-right text-accent">
                       {formatCurrency(c.credit_balance)}
                     </td>
                     <td><StatusBadge value={c.account_status} /></td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="text-right">
                       <button
                         className="btn btn-secondary btn-sm"
                         onClick={() => setSelectedCustomerId(c.id)}
@@ -268,7 +268,7 @@ export function CustomersPage({ onRefreshDashboard, onToast, onOpenInvoice, onOp
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>

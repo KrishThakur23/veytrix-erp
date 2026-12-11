@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -8,7 +9,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, database_info, engine
 from app.routers import (
     anomalies,
     audit,
@@ -21,16 +22,31 @@ from app.routers import (
     jobs,
     meters,
     payments,
+    sap_isu,
     smart_meters,
+    system,
 )
 from app.seed import seed_demo_data
 from app.services.metrics import http_requests_total
 
 settings = get_settings()
+# uvicorn configures handlers for this logger, so the line shows in the server output.
+startup_logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    startup_logger.info(
+        "Database: mode=%s backend=%s url=%s (from %s)",
+        database_info.mode,
+        database_info.backend,
+        database_info.display_url,
+        database_info.source,
+    )
+    if database_info.fallback_reason:
+        startup_logger.warning(
+            "Using the local SQLite fallback because the %s.", database_info.fallback_reason
+        )
     Base.metadata.create_all(bind=engine)
     if settings.auto_seed_demo:
         db = SessionLocal()
@@ -65,9 +81,14 @@ app.add_middleware(
 async def record_prometheus_http_metrics(request: Request, call_next):  # type: ignore[no-untyped-def]
     response = await call_next(request)
     if request.url.path != "/metrics":
+        # Label by the route template (e.g. /api/v1/bills/{bill_id}), not the raw URL.
+        # Raw paths put every id into its own time series and make Prometheus memory
+        # grow without bound; unmatched paths (404 scans) are grouped together.
+        route = request.scope.get("route")
+        path_label = getattr(route, "path", None) or "unmatched"
         http_requests_total.labels(
             method=request.method,
-            path=request.url.path,
+            path=path_label,
             status_code=str(response.status_code),
         ).inc()
     return response
@@ -106,3 +127,5 @@ app.include_router(field_ops.router)
 app.include_router(billing.router)
 app.include_router(payments.router)
 app.include_router(jobs.router)
+app.include_router(system.router)
+app.include_router(sap_isu.router)

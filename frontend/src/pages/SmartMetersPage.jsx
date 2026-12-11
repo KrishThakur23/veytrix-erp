@@ -136,7 +136,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
             ))}
           </select>
 
-          <div className="tabs" style={{ marginBottom: 0 }}>
+          <div className="tabs mb-0">
             {['hourly', 'daily', 'monthly'].map((g) => (
               <button
                 key={g}
@@ -149,7 +149,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="button-group">
           {canMutate ? (
             <>
               <button className="btn btn-secondary" onClick={handleRollup}>
@@ -170,7 +170,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
       </div>
 
       {canSimulate ? (
-        <div className="card" style={{ marginBottom: 18 }}>
+        <div className="card mb-2">
           <div className="card-header">
             <div>
               <h3 className="card-title">Smart Meter IoT Simulator</h3>
@@ -178,19 +178,18 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
                 Generate realistic diurnal consumption telemetry (hourly peak/off-peak + kW demand)
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div className="button-group">
               <select value={simHours} onChange={(e) => setSimHours(e.target.value)}>
                 <option value="12">12 Hours</option>
                 <option value="24">24 Hours</option>
                 <option value="48">48 Hours</option>
                 <option value="168">7 Days</option>
               </select>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+              <label className="checkbox-label text-sm">
                 <input
                   type="checkbox"
                   checked={injectAnomaly}
                   onChange={(e) => setInjectAnomaly(e.target.checked)}
-                  style={{ width: 'auto' }}
                 />
                 Inject 80% drop anomaly
               </label>
@@ -202,7 +201,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
         </div>
       ) : null}
 
-      <div className="card" style={{ marginBottom: 18 }}>
+      <div className="card mb-2">
         <div className="card-body">
           <ConsumptionChart
             data={series}
@@ -225,20 +224,20 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
                 <tr>
                   <th>Meter</th>
                   <th>Timestamp</th>
-                  <th style={{ textAlign: 'right' }}>Interval</th>
-                  <th style={{ textAlign: 'right' }}>Demand</th>
+                  <th className="text-right">Interval</th>
+                  <th className="text-right">Demand</th>
                   <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {telemetry.map((t) => (
                   <tr key={t.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{t.meter_serial}</td>
-                    <td style={{ fontSize: 12 }}>{formatDateTime(t.recorded_at)}</td>
-                    <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>
+                    <td className="mono fw-700">{t.meter_serial}</td>
+                    <td className="text-sm">{formatDateTime(t.recorded_at)}</td>
+                    <td className="num text-right fw-600">
                       {Number(t.interval_kwh).toFixed(2)} kWh
                     </td>
-                    <td className="num" style={{ textAlign: 'right' }}>
+                    <td className="num text-right">
                       {Number(t.demand_kw).toFixed(2)} kW
                     </td>
                     <td>
@@ -278,7 +277,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
               <tbody>
                 {missing.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--emerald)' }}>
+                    <td className="table-empty text-success" colSpan={4}>
                       <Activity size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
                       All active Smart AMI meters are reporting normally!
                     </td>
@@ -287,13 +286,13 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
                   missing.map((m) => (
                     <tr key={m.meter_id}>
                       <td>
-                        <div className="mono" style={{ fontWeight: 700 }}>{m.meter_serial}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="mono fw-700">{m.meter_serial}</div>
+                        <div className="mono cell-sub">
                           {m.connection_account_number}
                         </div>
                       </td>
                       <td>{m.customer_name}</td>
-                      <td style={{ fontSize: 12 }}>
+                      <td className="text-sm">
                         {m.last_telemetry_at ? `${m.hours_since_last}h ago` : 'Never'}
                       </td>
                       <td><StatusBadge value={m.status} /></td>
@@ -359,7 +358,7 @@ export function SmartMetersPage({ currentUser, onToast, onRefreshDashboard }) {
                 onChange={(e) => setIngestForm({ ...ingestForm, voltage_v: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowIngest(false)}>
                 Cancel
               </button>

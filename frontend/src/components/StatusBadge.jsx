@@ -50,7 +50,29 @@ const TONE_MAP = {
   cancelled: 'badge-neutral',
 };
 
+// Categories and roles render as plain tags; every other value is a state and gets a
+// leading status dot so states are distinguishable from labels at a glance.
+const CATEGORY_VALUES = new Set([
+  'residential',
+  'commercial',
+  'industrial',
+  'smart_ami',
+  'three_phase',
+  'single_phase',
+  'time_of_use',
+  'demand_tiered',
+  'tiered',
+  'seasonal',
+  'admin',
+  'billing_officer',
+  'field_technician',
+  'cashier',
+  'auditor',
+  'customer',
+]);
+
 export function StatusBadge({ value }) {
   const tone = TONE_MAP[value] || 'badge-neutral';
-  return <span className={`badge ${tone}`}>{labelize(value)}</span>;
+  const dot = value && !CATEGORY_VALUES.has(value) ? ' badge-dot' : '';
+  return <span className={`badge ${tone}${dot}`}>{labelize(value)}</span>;
 }

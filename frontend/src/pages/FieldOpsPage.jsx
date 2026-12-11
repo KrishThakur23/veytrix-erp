@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, CheckCircle, Plus, Wrench } from 'lucide-react';
-import { api } from '../api';
+import { api, openProtectedFile } from '../api';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatDateTime, labelize } from '../utils';
@@ -8,6 +8,8 @@ import { formatDateTime, labelize } from '../utils';
 export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
   const canCreate = ['admin', 'billing_officer', 'field_technician'].includes(currentUser.role);
   const canUpdate = ['admin', 'field_technician', 'billing_officer'].includes(currentUser.role);
+  // The photo upload endpoint only allows admins and field technicians.
+  const canUploadPhoto = ['admin', 'field_technician'].includes(currentUser.role);
 
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
@@ -104,7 +106,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
         priority: editForm.priority,
         inspection_notes: editForm.inspection_notes || null,
       });
-      if (photoFile) {
+      if (photoFile && canUploadPhoto) {
         await api.uploadWorkOrderPhoto(editWo.id, photoFile);
       }
       setEditWo(null);
@@ -171,15 +173,15 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
               {orders.map((wo) => (
                 <tr key={wo.id}>
                   <td>
-                    <div className="mono" style={{ fontWeight: 700 }}>{wo.work_order_number}</div>
-                    <div style={{ fontWeight: 600 }}>{wo.title}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    <div className="mono fw-700">{wo.work_order_number}</div>
+                    <div className="fw-600">{wo.title}</div>
+                    <div className="cell-sub">
                       Source: {labelize(wo.source)} · {formatDateTime(wo.created_at)}
                     </div>
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{wo.customer_name}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <div className="fw-600">{wo.customer_name}</div>
+                    <div className="text-sm text-muted">
                       {wo.connection_account_number || wo.customer_code}
                       {wo.service_address ? ` · ${wo.service_address}` : ''}
                     </div>
@@ -188,22 +190,21 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                     <div>{labelize(wo.request_type)}</div>
                     <div style={{ marginTop: 4 }}><StatusBadge value={wo.priority} /></div>
                   </td>
-                  <td>{wo.assigned_technician_name || <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>}</td>
+                  <td>{wo.assigned_technician_name || <span className="text-muted">Unassigned</span>}</td>
                   <td style={{ maxWidth: 260, fontSize: 12 }}>
                     <div>{wo.inspection_notes || wo.description}</div>
                     {wo.photo_urls?.length > 0 ? (
                       <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {wo.photo_urls.map((url, idx) => (
-                          <a
+                          <button
                             key={url}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
+                            type="button"
+                            onClick={() => openProtectedFile(url).catch((err) => onToast(err.message))}
                             className="badge badge-info"
-                            style={{ textDecoration: 'none' }}
+                            style={{ border: 'none', cursor: 'pointer' }}
                           >
                             <Camera size={11} /> Photo {idx + 1}
-                          </a>
+                          </button>
                         ))}
                       </div>
                     ) : null}
@@ -302,7 +303,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
@@ -356,15 +357,17 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                 onChange={(e) => setEditForm({ ...editForm, inspection_notes: e.target.value })}
               />
             </div>
-            <div className="form-field full">
-              <label>Upload Inspection Photo / Evidence (PNG/JPG)</label>
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp,.gif,.txt"
-                onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-              />
-            </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            {canUploadPhoto ? (
+              <div className="form-field full">
+                <label>Upload Inspection Photo / Evidence (PNG/JPG)</label>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.gif"
+                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                />
+              </div>
+            ) : null}
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setEditWo(null)}>
                 Cancel
               </button>

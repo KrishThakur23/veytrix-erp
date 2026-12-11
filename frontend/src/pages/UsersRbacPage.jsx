@@ -74,8 +74,8 @@ export function UsersRbacPage({ onToast }) {
     <>
       <div className="toolbar">
         <div className="toolbar-left">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
-            <ShieldCheck size={17} color="var(--accent)" />
+          <div className="hstack fw-600 text-secondary">
+            <ShieldCheck size={17} color="var(--accent)" aria-hidden="true" />
             RBAC Roles: Admin · Billing Officer · Field Technician · Cashier · Auditor · Customer
           </div>
         </div>
@@ -107,14 +107,14 @@ export function UsersRbacPage({ onToast }) {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td style={{ fontWeight: 600 }}>{u.full_name}</td>
+                  <td className="fw-600">{u.full_name}</td>
                   <td className="mono">{u.email}</td>
                   <td>
                     <select
+                      className="select-sm"
                       value={u.role}
                       disabled={u.role === 'customer'}
                       onChange={(e) => handleRoleChange(u, e.target.value)}
-                      style={{ fontSize: 12, padding: '4px 8px' }}
                     >
                       <option value="admin">Admin</option>
                       <option value="billing_officer">Billing Officer</option>
@@ -125,7 +125,7 @@ export function UsersRbacPage({ onToast }) {
                     </select>
                   </td>
                   <td className="mono">{u.customer_id ? `Customer #${u.customer_id}` : 'Employee'}</td>
-                  <td style={{ fontSize: 12 }}>{formatDateTime(u.last_login_at)}</td>
+                  <td className="text-sm">{formatDateTime(u.last_login_at)}</td>
                   <td>
                     <StatusBadge value={u.is_active ? 'active' : 'suspended'} />
                   </td>
@@ -200,7 +200,7 @@ export function UsersRbacPage({ onToast }) {
                 </select>
               </div>
             ) : null}
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>

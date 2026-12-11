@@ -80,27 +80,27 @@ export function CustomerAccountModal({
     >
       {error ? <div className="alert alert-error">{error}</div> : null}
       {!account ? (
-        <p>Loading customer 360° account...</p>
+        <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" /> Loading customer 360° account...</div>
       ) : (
         <>
-          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 16 }}>
+          <div className="kpi-grid kpi-grid-4">
             <div className="kpi-card">
               <div className="kpi-header">Outstanding Balance</div>
-              <div className="kpi-value" style={{ fontSize: 19, color: Number(c.outstanding_balance) > 0 ? 'var(--rose)' : 'var(--emerald)' }}>
+              <div className="kpi-value" style={{ color: Number(c.outstanding_balance) > 0 ? 'var(--rose)' : 'var(--emerald)' }}>
                 {formatCurrency(c.outstanding_balance)}
               </div>
             </div>
             <div className="kpi-card">
               <div className="kpi-header">Total Billed</div>
-              <div className="kpi-value" style={{ fontSize: 19 }}>{formatCurrency(c.total_billed)}</div>
+              <div className="kpi-value">{formatCurrency(c.total_billed)}</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-header">Total Paid</div>
-              <div className="kpi-value" style={{ fontSize: 19 }}>{formatCurrency(c.total_paid)}</div>
+              <div className="kpi-value">{formatCurrency(c.total_paid)}</div>
             </div>
             <div className="kpi-card">
               <div className="kpi-header">Credit Balance</div>
-              <div className="kpi-value" style={{ fontSize: 19, color: 'var(--accent)' }}>
+              <div className="kpi-value text-accent">
                 {formatCurrency(c.credit_balance)}
               </div>
             </div>
@@ -123,7 +123,7 @@ export function CustomerAccountModal({
 
           {tab === 'overview' ? (
             <>
-              <div className="card" style={{ marginBottom: 16 }}>
+              <div className="card mb-2">
                 <div className="card-header">
                   <div><h4 className="card-title">Customer Profile</h4></div>
                   <button className="btn btn-secondary btn-sm" onClick={() => setEditMode(!editMode)}>
@@ -193,7 +193,7 @@ export function CustomerAccountModal({
                           required
                         />
                       </div>
-                      <div className="form-field full" style={{ alignItems: 'flex-end' }}>
+                      <div className="form-actions">
                         <button type="submit" className="btn btn-primary" disabled={saving}>
                           {saving ? 'Saving...' : 'Save Changes'}
                         </button>
@@ -268,7 +268,7 @@ export function CustomerAccountModal({
                       <td className="mono">{b.billing_period}</td>
                       <td className="num">{formatKwh(b.consumption_kwh)}</td>
                       <td className="num">{formatCurrency(b.total_amount)}</td>
-                      <td className="num" style={{ fontWeight: 600 }}>{formatCurrency(b.balance_due)}</td>
+                      <td className="num fw-600">{formatCurrency(b.balance_due)}</td>
                       <td><StatusBadge value={b.status} /></td>
                       <td>
                         <button className="btn btn-secondary btn-sm" onClick={() => onOpenInvoice(b.id)}>
@@ -301,7 +301,7 @@ export function CustomerAccountModal({
                       <td className="mono">{p.receipt_number}</td>
                       <td>{formatDateTime(p.paid_at)}</td>
                       <td>{labelize(p.payment_method)}</td>
-                      <td className="num" style={{ fontWeight: 600 }}>{formatCurrency(p.amount)}</td>
+                      <td className="num fw-600">{formatCurrency(p.amount)}</td>
                       <td><StatusBadge value={p.status} /></td>
                       <td>
                         <button className="btn btn-secondary btn-sm" onClick={() => onOpenReceipt(p.id)}>
@@ -329,12 +329,12 @@ export function CustomerAccountModal({
                 <tbody>
                   {(account.audit_logs || []).map((log) => (
                     <tr key={log.id}>
-                      <td style={{ fontSize: 12 }}>{formatDateTime(log.created_at)}</td>
+                      <td className="text-sm">{formatDateTime(log.created_at)}</td>
                       <td>
-                        <div style={{ fontSize: 12 }}>{log.actor_email}</div>
+                        <div className="text-sm">{log.actor_email}</div>
                         <StatusBadge value={log.actor_role} />
                       </td>
-                      <td className="mono" style={{ fontSize: 12 }}>{log.action}</td>
+                      <td className="mono text-sm">{log.action}</td>
                       <td style={{ fontSize: 12.5 }}>{log.summary}</td>
                     </tr>
                   ))}

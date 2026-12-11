@@ -388,15 +388,7 @@ export function WorkflowWizardModal({ tariffs, onClose, onCompleted, onOpenInvoi
                 </div>
                 <div className="form-field">
                   <label>Calculated Consumption</label>
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      background: 'var(--emerald-soft)',
-                      color: '#065f46',
-                      fontWeight: 700,
-                    }}
-                  >
+                  <div className="readout" aria-live="polite">
                     {formatKwh(liveConsumptionPreview)}
                   </div>
                 </div>
@@ -405,7 +397,7 @@ export function WorkflowWizardModal({ tariffs, onClose, onCompleted, onOpenInvoi
           ) : null}
 
           {step === 5 ? (
-            <div className="card" style={{ marginBottom: 14 }}>
+            <div className="card mb-2">
               <div className="card-body">
                 <h4 style={{ margin: '0 0 10px' }}>Ready to Generate Monthly Invoice</h4>
                 <div style={{ display: 'grid', gap: 6, fontSize: 13.5 }}>
@@ -471,7 +463,7 @@ export function WorkflowWizardModal({ tariffs, onClose, onCompleted, onOpenInvoi
             </>
           ) : null}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+          <div className="wizard-actions">
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel
             </button>
@@ -494,15 +486,15 @@ export function WorkflowWizardModal({ tariffs, onClose, onCompleted, onOpenInvoi
           </div>
         </form>
       ) : (
-        <div style={{ textAlign: 'center', padding: '12px 6px' }}>
-          <CheckCircle2 size={44} color="#059669" style={{ marginBottom: 8 }} />
-          <h3 style={{ margin: '0 0 6px' }}>Workflow Complete — Account Updated!</h3>
-          <p style={{ color: 'var(--text-secondary)', margin: '0 0 18px' }}>
+        <div className="success-state">
+          <CheckCircle2 size={44} aria-hidden="true" />
+          <h3>Workflow Complete — Account Updated!</h3>
+          <p>
             Receipt <strong className="mono">{payment.receipt_number}</strong> recorded for{' '}
             <strong>{formatCurrency(payment.amount)}</strong> against invoice{' '}
             <strong className="mono">{bill.invoice_number}</strong>.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="button-group" style={{ justifyContent: 'center' }}>
             <StatusBadge value="paid" />
             <button className="btn btn-secondary" onClick={() => onOpenInvoice(bill.id)}>
               View Printable Invoice

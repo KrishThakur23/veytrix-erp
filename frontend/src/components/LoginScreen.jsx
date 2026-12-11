@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { ShieldCheck, Zap, UserCheck } from 'lucide-react';
+import { Activity, BrainCircuit, Gauge, ShieldCheck, UserCheck, Zap } from 'lucide-react';
 import { api, setAuthToken } from '../api';
+
+// The one-click personas and the shared demo password are only shown in local
+// development (`npm run dev`) or when a build sets VITE_DEMO_MODE=true. A production
+// build no longer advertises working credentials on its sign-in page.
+const DEMO_MODE = import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
+const DEMO_PASSWORD = 'Veytrix2026!';
 
 const DEMO_PERSONAS = [
   {
@@ -42,8 +48,8 @@ const DEMO_PERSONAS = [
 ];
 
 export function LoginScreen({ onLoggedIn }) {
-  const [email, setEmail] = useState('admin@veytrix.local');
-  const [password, setPassword] = useState('Veytrix2026!');
+  const [email, setEmail] = useState(DEMO_MODE ? 'admin@veytrix.local' : '');
+  const [password, setPassword] = useState(DEMO_MODE ? DEMO_PASSWORD : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -67,112 +73,114 @@ export function LoginScreen({ onLoggedIn }) {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        background: 'linear-gradient(135deg, #0d1b2a 0%, #16324f 55%, #0f172a 100%)',
-        padding: 20,
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 920,
-          background: '#ffffff',
-          borderRadius: 16,
-          boxShadow: '0 24px 60px rgba(0,0,0,0.32)',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ padding: 32, borderRight: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
-            <div className="brand-icon">
-              <Zap size={20} />
-            </div>
-            <div>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>Veytrix ERP 2.0</div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Intelligent Electricity Distribution Platform
+    <div className="login-shell">
+      <section className="login-hero" aria-label="About Veytrix">
+        <div className="login-brand">
+          <div className="brand-icon" aria-hidden="true">
+            <Zap size={18} />
+          </div>
+          <div>
+            <div className="brand-title">Veytrix ERP 2.0</div>
+            <div className="brand-sub">Intelligent Electricity Distribution Platform</div>
+          </div>
+        </div>
+
+        <div className="login-hero-copy">
+          <h2>Run the grid, billing and field work from one place.</h2>
+          <p>
+            Metering, tariffs, collections and field operations for electricity distribution
+            utilities, with a full audit trail behind every change.
+          </p>
+          <ul className="login-features">
+            <li>
+              <Gauge size={16} aria-hidden="true" /> Smart-meter telemetry and monthly readings
+            </li>
+            <li>
+              <Activity size={16} aria-hidden="true" /> Async billing cycles with live progress
+            </li>
+            <li>
+              <BrainCircuit size={16} aria-hidden="true" /> ML anomaly detection on consumption
+            </li>
+            <li>
+              <ShieldCheck size={16} aria-hidden="true" /> Role-based access and immutable audit log
+            </li>
+          </ul>
+        </div>
+
+        <div className="login-foot">Veytrix Utility Operations Suite</div>
+      </section>
+
+      <main className="login-main">
+        <div className={`login-panel ${DEMO_MODE ? 'with-demo' : ''}`}>
+          <div className="login-card">
+            <h1>Sign in</h1>
+            <p>Authenticate with your utility employee or customer self-service credentials.</p>
+
+            {error ? (
+              <div className="alert alert-error" role="alert">
+                {error}
               </div>
-            </div>
-          </div>
+            ) : null}
 
-          <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Sign In</h2>
-          <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-secondary)' }}>
-            Authenticate with your utility employee or customer self-service credentials.
-          </p>
-
-          {error ? <div className="alert alert-error">{error}</div> : null}
-
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
-            <div className="form-field">
-              <label>Email Address</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="form-field">
-              <label>Password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              <ShieldCheck size={16} /> {busy ? 'Authenticating...' : 'Sign In to Veytrix'}
-            </button>
-          </form>
-        </div>
-
-        <div style={{ padding: 28, background: 'var(--bg-subtle)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 6 }}>
-            <UserCheck size={17} color="var(--accent)" />
-            Quick RBAC Role & Portal Switcher
-          </div>
-          <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-            1-click sign-in (demo password: <span className="mono">Veytrix2026!</span>) to test
-            role permissions and the customer self-service portal:
-          </p>
-
-          <div style={{ display: 'grid', gap: 8 }}>
-            {DEMO_PERSONAS.map((p) => (
-              <button
-                key={p.email}
-                type="button"
-                disabled={busy}
-                onClick={() => performLogin(p.email, 'Veytrix2026!')}
-                style={{
-                  textAlign: 'left',
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  border: '1px solid var(--border)',
-                  background: '#ffffff',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.label}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.role}</div>
-                </div>
-                <span className="badge badge-info mono">{p.badge}</span>
+            <form onSubmit={handleSubmit} className="login-form">
+              <div className="form-field">
+                <label htmlFor="login-email">Email address</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="login-password">Password</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
+                <ShieldCheck size={16} aria-hidden="true" /> {busy ? 'Authenticating...' : 'Sign In to Veytrix'}
               </button>
-            ))}
+            </form>
           </div>
+
+          {DEMO_MODE ? (
+            <section className="demo-panel" aria-label="Demo accounts">
+              <div className="demo-panel-title">
+                <UserCheck size={17} aria-hidden="true" />
+                Quick RBAC Role & Portal Switcher
+              </div>
+              <p>
+                1-click sign-in (demo password: <span className="mono">{DEMO_PASSWORD}</span>) to test
+                role permissions and the customer self-service portal:
+              </p>
+
+              <div className="persona-list">
+                {DEMO_PERSONAS.map((p) => (
+                  <button
+                    key={p.email}
+                    type="button"
+                    className="persona-btn"
+                    disabled={busy}
+                    onClick={() => performLogin(p.email, DEMO_PASSWORD)}
+                  >
+                    <span className="persona-name">{p.label}</span>
+                    <span className="persona-role">{p.role}</span>
+                    <span className="badge badge-info mono">{p.badge}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

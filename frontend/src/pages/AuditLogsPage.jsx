@@ -33,7 +33,7 @@ export function AuditLogsPage({ onToast }) {
 
   return (
     <>
-      <div className="alert alert-info" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="alert alert-info hstack">
         <Shield size={18} />
         <div>
           <strong>Immutable Audit Trail:</strong> Every customer change, disconnection, meter read,
@@ -93,12 +93,12 @@ export function AuditLogsPage({ onToast }) {
                 <tr key={log.id}>
                   <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{formatDateTime(log.created_at)}</td>
                   <td>
-                    <div style={{ fontWeight: 600, fontSize: 12.5 }}>{log.actor_email}</div>
+                    <div className="fw-600">{log.actor_email}</div>
                     <StatusBadge value={log.actor_role} />
                   </td>
                   <td className="mono" style={{ fontSize: 12, fontWeight: 700 }}>{log.action}</td>
                   <td>
-                    <div className="mono" style={{ fontSize: 12 }}>{log.entity_ref || '—'}</div>
+                    <div className="mono text-sm">{log.entity_ref || '—'}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{log.entity_type}</div>
                   </td>
                   <td style={{ maxWidth: 420 }}>

@@ -74,6 +74,24 @@ async function request(path, options = {}) {
   return res.json();
 }
 
+// Inspection photos need the bearer token, which a plain <a href> can't send. Fetch the
+// file with the token and open it from a temporary blob URL instead.
+export async function openProtectedFile(path) {
+  if (!path || !path.startsWith('/api/')) throw new Error('Invalid file link.');
+  const token = getAuthToken();
+  const res = await fetch(`${BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401) {
+    setAuthToken('');
+    if (onUnauthorizedCallback) onUnauthorizedCallback();
+  }
+  if (!res.ok) throw new Error(`Could not open file (${res.status})`);
+  const blobUrl = URL.createObjectURL(await res.blob());
+  window.open(blobUrl, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
 export const api = {
   health: () => request('/health'),
 
@@ -203,4 +221,37 @@ export const api = {
   getReconciliation: (params) => request(`/api/v1/payments/reconciliation${buildQuery(params)}`),
   createReconciliationBatch: (data) =>
     request('/api/v1/payments/reconciliation/batches', { method: 'POST', body: JSON.stringify(data) }),
+
+  // System administration (database)
+  getDatabaseInfo: () => request('/api/v1/system/database'),
+  // Credentials are only tested server-side; they are never stored.
+  testDatabaseConnection: (data) =>
+    request('/api/v1/system/database/test', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+// SAP IS-U integration & IS-U style processes
+export const sapIsuApi = {
+  status: (params) => request(`/api/v1/sap-isu/status${buildQuery(params)}`),
+  listLinks: (params) => request(`/api/v1/sap-isu/links${buildQuery(params)}`),
+  listSyncJobs: (params) => request(`/api/v1/sap-isu/sync-jobs${buildQuery(params)}`),
+  requestSync: (entityType, entityId, processNow = false) =>
+    request(
+      `/api/v1/sap-isu/sync/${encodeURIComponent(entityType)}/${entityId}${buildQuery({ process_now: processNow })}`,
+      { method: 'POST' }
+    ),
+  processQueue: (limit = 50) =>
+    request(`/api/v1/sap-isu/sync-jobs/process${buildQuery({ limit })}`, { method: 'POST' }),
+  retryJob: (id) => request(`/api/v1/sap-isu/sync-jobs/${id}/retry`, { method: 'POST' }),
+  runDunning: (data = {}) =>
+    request('/api/v1/sap-isu/dunning/run', { method: 'POST', body: JSON.stringify(data) }),
+  listDunningNotices: (params) => request(`/api/v1/sap-isu/dunning/notices${buildQuery(params)}`),
+  listImplausibleReadings: (params) =>
+    request(`/api/v1/sap-isu/plausibility/implausible${buildQuery(params)}`),
+  resolvePlausibility: (readingId, data) =>
+    request(`/api/v1/sap-isu/plausibility/${readingId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  moveIn: (data) => request('/api/v1/sap-isu/move-in', { method: 'POST', body: JSON.stringify(data) }),
+  moveOut: (data) => request('/api/v1/sap-isu/move-out', { method: 'POST', body: JSON.stringify(data) }),
 };

@@ -1,19 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Bell,
   Bolt,
   BrainCircuit,
+  ChevronDown,
   CreditCard,
   FileSpreadsheet,
   Gauge,
+  Home,
   LayoutDashboard,
   LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radio,
   RefreshCw,
+  Database,
+  Link2,
   Shield,
   ShieldCheck,
   Users,
   Wrench,
+  X,
   Zap,
 } from 'lucide-react';
 import { api, getAuthToken, getEventStreamUrl, setAuthToken, setUnauthorizedHandler } from './api';
@@ -33,11 +42,25 @@ import { FieldOpsPage } from './pages/FieldOpsPage';
 import { MetersReadingsPage } from './pages/MetersReadingsPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { SmartMetersPage } from './pages/SmartMetersPage';
+import { SapIsuPage } from './pages/SapIsuPage';
+import { SystemSettingsPage } from './pages/SystemSettingsPage';
 import { UsersRbacPage } from './pages/UsersRbacPage';
+
+// Sidebar navigation.
+//
+// Each item belongs to a sidebar section through its `group` field. Sections are shown in the
+// order of NAV_GROUPS; inside a section, items keep their order in NAV_ITEMS. To add a page,
+// add ONE entry to NAV_ITEMS with an existing group name, e.g.
+//   { key: 'sap_isu', group: 'Billing & Revenue', label: 'SAP IS-U Integration', subtitle: '...', icon: Link2, roles: ['admin'] },
+//   { key: 'system', group: 'Administration', label: 'System & Database', subtitle: '...', icon: Database, roles: ['admin'] },
+// (import the icon from lucide-react), then render the page for that key in <main> below.
+// A group name that is not in NAV_GROUPS still works: it becomes a new section after the listed ones.
+const NAV_GROUPS = ['Operations', 'Customers & Network', 'Billing & Revenue', 'Field & Assets', 'Administration'];
 
 const NAV_ITEMS = [
   {
     key: 'dashboard',
+    group: 'Operations',
     label: 'Operations Overview',
     subtitle: 'Zone-filtered grid KPIs, revenue efficiency, anomalies, and live SSE alerts',
     icon: LayoutDashboard,
@@ -45,6 +68,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'customers',
+    group: 'Customers & Network',
     label: 'Customers',
     subtitle: 'Customer directory, account balances, and 360° audit trails',
     icon: Users,
@@ -52,6 +76,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'connections',
+    group: 'Customers & Network',
     label: 'Connections',
     subtitle: 'Supply provisioning, disconnections, reconnections, and lifecycle history',
     icon: Bolt,
@@ -59,6 +84,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'meters',
+    group: 'Field & Assets',
     label: 'Meters & Readings',
     subtitle: 'Meter hardware, replacements, monthly readings, and kWh calculation',
     icon: Gauge,
@@ -66,6 +92,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'smart_meters',
+    group: 'Field & Assets',
     label: 'Smart Meters & IoT',
     subtitle: 'Timestamped telemetry ingestion, simulator, hourly/daily charts, missing reads',
     icon: Radio,
@@ -73,6 +100,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'anomalies',
+    group: 'Operations',
     label: 'ML Anomaly Detection',
     subtitle: 'Isolation Forest & baseline monitoring for suspicious consumption drops/spikes',
     icon: BrainCircuit,
@@ -80,6 +108,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'field_ops',
+    group: 'Field & Assets',
     label: 'Field Operations',
     subtitle: 'Work orders, technician assignments, inspection notes, and photo evidence',
     icon: Wrench,
@@ -87,6 +116,7 @@ const NAV_ITEMS = [
   },
   {
     key: 'billing',
+    group: 'Billing & Revenue',
     label: 'Billing & Tariffs',
     subtitle: 'Async billing jobs, TOU/demand/subsidy tariffs, versioning, and adjustments',
     icon: FileSpreadsheet,
@@ -94,13 +124,23 @@ const NAV_ITEMS = [
   },
   {
     key: 'payments',
+    group: 'Billing & Revenue',
     label: 'Payments & Reconciliation',
     subtitle: 'Idempotent receipts, FIFO settlement, reversals/refunds, and cash reconciliation',
     icon: CreditCard,
     roles: ['admin', 'billing_officer', 'cashier', 'auditor'],
   },
   {
+    key: 'sap_isu',
+    group: 'Billing & Revenue',
+    label: 'SAP IS-U Integration',
+    subtitle: 'SAP sync queue, dunning runs, implausible readings, and move-in / move-out',
+    icon: Link2,
+    roles: ['admin', 'billing_officer', 'auditor'],
+  },
+  {
     key: 'audit',
+    group: 'Administration',
     label: 'Audit Trail',
     subtitle: 'Immutable log of every system operation, actor, role, and state diff',
     icon: Shield,
@@ -108,12 +148,149 @@ const NAV_ITEMS = [
   },
   {
     key: 'users',
+    group: 'Administration',
     label: 'Users & RBAC',
     subtitle: 'Manage employee roles, permissions, and customer portal accounts',
     icon: ShieldCheck,
     roles: ['admin'],
   },
+  {
+    key: 'system',
+    group: 'Administration',
+    label: 'System & Database',
+    subtitle: 'Active database (local or online) and online connection testing',
+    icon: Database,
+    roles: ['admin', 'auditor'],
+  },
 ];
+
+// Groups the role-filtered nav items into sidebar sections (see NAV_GROUPS above).
+function groupNavItems(items) {
+  const order = [...NAV_GROUPS];
+  items.forEach((item) => {
+    const group = item.group || 'Other';
+    if (!order.includes(group)) order.push(group);
+  });
+  return order
+    .map((group) => ({ group, items: items.filter((item) => (item.group || 'Other') === group) }))
+    .filter((section) => section.items.length > 0);
+}
+
+function initials(name) {
+  return (
+    String(name || '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || '?'
+  );
+}
+
+const SIDEBAR_COLLAPSED_KEY = 'veytrix.sidebarCollapsed';
+
+function readSidebarCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function LiveStatus({ health }) {
+  const state = health.status === 'ok' ? 'online' : health.status === 'checking' ? 'checking' : 'offline';
+  const label = state === 'online' ? 'Live' : state === 'checking' ? 'Connecting' : 'Offline';
+  return (
+    <div
+      className={`live-status ${state}`}
+      role="status"
+      title={`API ${state} · database ${health.database_dialect}`}
+    >
+      <span className={`status-dot ${state === 'online' ? '' : state}`} aria-hidden="true" />
+      <span className="live-label">{label}</span>
+      {state === 'online' ? <span className="live-meta">API · {health.database_dialect}</span> : null}
+      {state !== 'online' ? <span className="visually-hidden">API {state}</span> : null}
+    </div>
+  );
+}
+
+function UserMenu({ user, onLogout, logoutLabel = 'Sign out' }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="user-menu" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="user-menu-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${user.full_name}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="avatar" aria-hidden="true">{initials(user.full_name)}</span>
+        <span className="user-menu-name">{user.full_name}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="user-menu-panel" role="menu">
+          <div className="user-menu-header">
+            <span className="avatar avatar-lg" aria-hidden="true">{initials(user.full_name)}</span>
+            <div>
+              <div className="name">{user.full_name}</div>
+              <div className="email">{user.email}</div>
+              <StatusBadge value={user.role} />
+            </div>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            className="user-menu-item danger"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+          >
+            <LogOut size={15} aria-hidden="true" /> {logoutLabel}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Toast({ message, onDismiss }) {
+  return (
+    <div className="toast" role="status" aria-live="polite">
+      <Bell size={16} aria-hidden="true" />
+      <span className="toast-msg">{message}</span>
+      <button type="button" className="toast-close" onClick={onDismiss} aria-label="Dismiss notification">
+        <X size={14} />
+      </button>
+    </div>
+  );
+}
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -139,6 +316,31 @@ export default function App() {
 
   const showToast = (msg) => setToastMsg(msg);
 
+  // Shell-only UI state: desktop icon-rail collapse (remembered) and the mobile nav drawer.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // storage unavailable (private mode); keep the in-memory value
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileNavOpen]);
+
   useEffect(() => {
     if (!toastMsg) return;
     const t = setTimeout(() => setToastMsg(''), 4200);
@@ -147,7 +349,7 @@ export default function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      setCurrentUser(null);
+      resetSession();
     });
     const token = getAuthToken();
     if (!token) {
@@ -161,7 +363,12 @@ export default function App() {
       .finally(() => setCheckingAuth(false));
   }, []);
 
-  const refreshCore = (overrideFilters = dashFilters) => {
+  // Live-event handlers are created once per login, so read the current filters through a
+  // ref; otherwise every SSE event refreshes the dashboard with the filters from login time.
+  const dashFiltersRef = useRef(dashFilters);
+  dashFiltersRef.current = dashFilters;
+
+  const refreshCore = (overrideFilters = dashFiltersRef.current) => {
     api
       .health()
       .then((res) => setHealth(res))
@@ -208,15 +415,33 @@ export default function App() {
         // ignore keepalives
       }
     };
+    es.onerror = () => {
+      // EventSource retries forever on its own. If the token has expired the retries all
+      // fail with 401, so check the session once and sign out instead of looping.
+      // (A 401 from /auth/me clears the token and signs out; a plain network error doesn't,
+      // so the stream keeps retrying until the API is back.)
+      if (es.readyState === EventSource.CLOSED || es.readyState === EventSource.CONNECTING) {
+        api.me().catch(() => {
+          if (!getAuthToken()) es.close();
+        });
+      }
+    };
     return () => es.close();
   }, [currentUser]);
 
-  const handleLogout = () => {
+  const resetSession = () => {
     setAuthToken('');
     setCurrentUser(null);
     setSummary(null);
     setLiveJobEvent(null);
+    setInvoiceModalBillId(null);
+    setReceiptModalPaymentId(null);
+    setPrefillPayment(null);
+    setShowWorkflowWizard(false);
+    setActivePage('dashboard');
   };
+
+  const handleLogout = resetSession;
 
   const handlePayFromBill = (bill) => {
     setInvoiceModalBillId(null);
@@ -238,41 +463,112 @@ export default function App() {
   };
 
   if (checkingAuth) {
-    return <div style={{ padding: 40, textAlign: 'center' }}>Checking Veytrix session...</div>;
+    return (
+      <div className="app-loading" role="status">
+        <span className="spinner" aria-hidden="true" />
+        Checking Veytrix session...
+      </div>
+    );
   }
 
   if (!currentUser) {
     return <LoginScreen onLoggedIn={(user) => setCurrentUser(user)} />;
   }
 
+  const shellClass = `app-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}${mobileNavOpen ? ' mobile-nav-open' : ''}`;
+
+  const sidebarBrand = (title, sub) => (
+    <div className="brand">
+      <div className="brand-icon" aria-hidden="true"><Zap size={18} /></div>
+      <div className="brand-text">
+        <div className="brand-title">{title}</div>
+        <div className="brand-sub">{sub}</div>
+      </div>
+    </div>
+  );
+
+  const collapseButton = (
+    <button
+      type="button"
+      className="sidebar-collapse-btn"
+      onClick={toggleSidebarCollapsed}
+      aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      aria-expanded={!sidebarCollapsed}
+      aria-controls="app-sidebar"
+      title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    >
+      {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+      <span className="collapse-label">Collapse</span>
+    </button>
+  );
+
+  const mobileMenuButton = (
+    <button
+      type="button"
+      className="btn btn-ghost btn-icon topbar-menu-btn"
+      onClick={() => setMobileNavOpen(true)}
+      aria-label="Open navigation"
+      aria-controls="app-sidebar"
+      aria-expanded={mobileNavOpen}
+    >
+      <Menu size={18} />
+    </button>
+  );
+
   if (currentUser.role === 'customer') {
     return (
-      <div className="app-shell">
-        <aside className="sidebar">
-          <div className="brand">
-            <div className="brand-icon"><Zap size={20} /></div>
-            <div>
-              <div className="brand-title">Veytrix Portal</div>
-              <div className="brand-sub">Customer Self-Service</div>
+      <div className={shellClass}>
+        <aside className="sidebar" id="app-sidebar" aria-label="Portal navigation">
+          {sidebarBrand('Veytrix Portal', 'Customer Self-Service')}
+          <nav className="sidebar-nav">
+            <div className="nav-group">
+              <div className="nav-group-label">My Account</div>
+              <ul className="nav-list">
+                <li>
+                  <button
+                    type="button"
+                    className="nav-item active"
+                    aria-current="page"
+                    title="My Electricity Account"
+                    onClick={() => setMobileNavOpen(false)}
+                  >
+                    <Home size={17} aria-hidden="true" />
+                    <span className="nav-label">My Electricity Account</span>
+                  </button>
+                </li>
+              </ul>
             </div>
-          </div>
-          <div style={{ padding: '8px 10px', fontSize: 12.5, color: '#cbd5e1', flex: 1 }}>
-            <div style={{ fontWeight: 700, color: '#ffffff' }}>{currentUser.full_name}</div>
-            <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>{currentUser.email}</div>
-            <div style={{ marginTop: 8 }}><StatusBadge value="customer" /></div>
-          </div>
+          </nav>
           <div className="sidebar-footer">
-            <button className="btn btn-secondary btn-sm" onClick={handleLogout}>
-              <LogOut size={14} /> Switch Role / Sign Out
-            </button>
+            <div className="sidebar-user" title={currentUser.email}>
+              <span className="avatar" aria-hidden="true">{initials(currentUser.full_name)}</span>
+              <div className="sidebar-user-text">
+                <div className="sidebar-user-name">{currentUser.full_name}</div>
+                <div className="sidebar-user-meta">{currentUser.email}</div>
+              </div>
+            </div>
+            {collapseButton}
           </div>
         </aside>
+        <div className="sidebar-overlay" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
 
         <div className="main-area">
           <header className="topbar">
-            <div className="topbar-title">
-              <h1>My Electricity Account</h1>
-              <p>View smart consumption, download bills, pay online, and submit service requests</p>
+            <div className="topbar-left">
+              {mobileMenuButton}
+              <div className="topbar-title">
+                <ol className="breadcrumb" aria-label="Breadcrumb">
+                  <li>Customer Portal</li>
+                  <li aria-current="page">My Account</li>
+                </ol>
+                <h1>My Electricity Account</h1>
+                <p>View smart consumption, download bills, pay online, and submit service requests</p>
+              </div>
+            </div>
+            <div className="topbar-actions">
+              <LiveStatus health={health} />
+              <span className="topbar-divider" aria-hidden="true" />
+              <UserMenu user={currentUser} onLogout={handleLogout} logoutLabel="Switch Role / Sign Out" />
             </div>
           </header>
           <main className="page-content">
@@ -297,7 +593,7 @@ export default function App() {
             onClose={() => setReceiptModalPaymentId(null)}
           />
         ) : null}
-        {toastMsg ? <div className="toast">{toastMsg}</div> : null}
+        {toastMsg ? <Toast message={toastMsg} onDismiss={() => setToastMsg('')} /> : null}
       </div>
     );
   }
@@ -305,92 +601,95 @@ export default function App() {
   const allowedNav = NAV_ITEMS.filter((item) => item.roles.includes(currentUser.role));
   const activeMeta = allowedNav.find((n) => n.key === activePage) || allowedNav[0];
   const currentKey = activeMeta.key;
+  const navSections = groupNavItems(allowedNav);
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-icon"><Zap size={20} /></div>
-          <div>
-            <div className="brand-title">Veytrix ERP 2.0</div>
-            <div className="brand-sub">Intelligent Grid Platform</div>
-          </div>
-        </div>
+    <div className={shellClass}>
+      <aside className="sidebar" id="app-sidebar" aria-label="Main navigation">
+        {sidebarBrand('Veytrix ERP 2.0', 'Intelligent Grid Platform')}
 
-        <div className="nav-section-label">Utility Modules</div>
-        <nav className="nav-list" style={{ overflowY: 'auto' }}>
-          {allowedNav.map((item) => {
-            const Icon = item.icon;
-            const badge =
-              item.key === 'anomalies' && summary?.open_anomaly_alerts > 0
-                ? summary.open_anomaly_alerts
-                : item.key === 'field_ops' && summary?.pending_work_orders > 0
-                ? summary.pending_work_orders
-                : item.key === 'meters' && summary?.unbilled_readings_count > 0
-                ? summary.unbilled_readings_count
-                : null;
-            return (
-              <button
-                key={item.key}
-                className={`nav-item ${currentKey === item.key ? 'active' : ''}`}
-                onClick={() => setActivePage(item.key)}
-              >
-                <span className="nav-item-left">
-                  <Icon size={16} />
-                  {item.label}
-                </span>
-                {badge ? <span className="nav-pill">{badge}</span> : null}
-              </button>
-            );
-          })}
+        <nav className="sidebar-nav">
+          {navSections.map((section) => (
+            <div className="nav-group" key={section.group}>
+              <div className="nav-group-label">{section.group}</div>
+              <ul className="nav-list">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const badge =
+                    item.key === 'anomalies' && summary?.open_anomaly_alerts > 0
+                      ? summary.open_anomaly_alerts
+                      : item.key === 'field_ops' && summary?.pending_work_orders > 0
+                      ? summary.pending_work_orders
+                      : item.key === 'meters' && summary?.unbilled_readings_count > 0
+                      ? summary.unbilled_readings_count
+                      : null;
+                  const isActive = currentKey === item.key;
+                  return (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        className={`nav-item ${isActive ? 'active' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        title={item.label}
+                        onClick={() => {
+                          setActivePage(item.key);
+                          setMobileNavOpen(false);
+                        }}
+                      >
+                        <Icon size={17} aria-hidden="true" />
+                        <span className="nav-label">{item.label}</span>
+                        {badge ? (
+                          <span className="nav-pill">
+                            {badge}
+                            <span className="visually-hidden"> pending</span>
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar-footer">
           {['admin', 'billing_officer'].includes(currentUser.role) ? (
             <button
-              className="btn btn-amber"
-              style={{ width: '100%' }}
+              type="button"
+              className="btn sidebar-cta"
               onClick={() => setShowWorkflowWizard(true)}
+              title="Guided Billing Flow"
             >
-              <Activity size={15} /> Guided Billing Flow
+              <Activity size={16} aria-hidden="true" />
+              <span className="sidebar-cta-label">Guided Billing Flow</span>
             </button>
           ) : null}
-
-          <div style={{ padding: '6px 8px', background: 'rgba(255,255,255,0.06)', borderRadius: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>{currentUser.full_name}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-              <StatusBadge value={currentUser.role} />
-              <button
-                className="btn btn-ghost btn-sm"
-                style={{ color: '#cbd5e1', padding: '2px 6px' }}
-                onClick={handleLogout}
-                title="Switch Role / Sign Out"
-              >
-                <LogOut size={13} /> Switch
-              </button>
-            </div>
-          </div>
-
-          <div className="system-status">
-            <span className={`status-dot ${health.status === 'ok' ? '' : 'offline'}`} />
-            <span>
-              API {health.status === 'ok' ? 'Online' : 'Offline'} ·{' '}
-              <strong style={{ color: '#e2e8f0' }}>{health.database_dialect}</strong>
-            </span>
-          </div>
+          {collapseButton}
         </div>
       </aside>
+      <div className="sidebar-overlay" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
 
       <div className="main-area">
         <header className="topbar">
-          <div className="topbar-title">
-            <h1>{activeMeta.label}</h1>
-            <p>{activeMeta.subtitle}</p>
+          <div className="topbar-left">
+            {mobileMenuButton}
+            <div className="topbar-title">
+              <ol className="breadcrumb" aria-label="Breadcrumb">
+                <li>Veytrix ERP</li>
+                <li>{activeMeta.group}</li>
+              </ol>
+              <h1>{activeMeta.label}</h1>
+              <p>{activeMeta.subtitle}</p>
+            </div>
           </div>
           <div className="topbar-actions">
-            <button className="btn btn-secondary btn-sm" onClick={() => refreshCore()}>
-              <RefreshCw size={14} /> Refresh
+            <LiveStatus health={health} />
+            <button className="btn btn-secondary btn-sm" onClick={() => refreshCore()} aria-label="Refresh data">
+              <RefreshCw size={14} aria-hidden="true" /> <span className="refresh-label">Refresh</span>
             </button>
+            <span className="topbar-divider" aria-hidden="true" />
+            <UserMenu user={currentUser} onLogout={handleLogout} logoutLabel="Switch Role / Sign Out" />
           </div>
         </header>
 
@@ -488,6 +787,10 @@ export default function App() {
           {currentKey === 'audit' ? <AuditLogsPage onToast={showToast} /> : null}
 
           {currentKey === 'users' ? <UsersRbacPage onToast={showToast} /> : null}
+
+          {currentKey === 'sap_isu' ? <SapIsuPage currentUser={currentUser} onToast={showToast} /> : null}
+
+          {currentKey === 'system' ? <SystemSettingsPage currentUser={currentUser} onToast={showToast} /> : null}
         </main>
       </div>
 
@@ -526,7 +829,7 @@ export default function App() {
         />
       ) : null}
 
-      {toastMsg ? <div className="toast">{toastMsg}</div> : null}
+      {toastMsg ? <Toast message={toastMsg} onDismiss={() => setToastMsg('')} /> : null}
     </div>
   );
 }

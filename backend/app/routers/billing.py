@@ -48,6 +48,7 @@ from app.services.billing_engine import (
 )
 from app.services.metrics import bills_generated_total
 from app.services.queries import enrich_customers, serialize_bill, serialize_connection
+from app.services.sap_isu.hooks import notify_entity_changed
 
 router = APIRouter(prefix="/api/v1/billing", tags=["Billing & Tariffs"])
 
@@ -464,6 +465,7 @@ def generate_bill(
     )
     bills_generated_total.labels(mode="single").inc()
     db.commit()
+    notify_entity_changed(db, "bill", bill.id, actor_email=actor.email)
     return serialize_bill(_load_bill(db, bill.id))
 
 
@@ -491,6 +493,7 @@ def run_billing_cycle(
         after_state={"billing_period": payload.billing_period, "generated": len(generated), "total": total_billed},
     )
     db.commit()
+    notify_entity_changed(db, "bill", [b.id for b in generated], actor_email=actor.email)
     return GenerateBillingCycleResponse(
         billing_period=payload.billing_period,
         generated_count=len(generated),

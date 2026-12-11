@@ -49,7 +49,8 @@ It connects the entire utility lifecycle into one cohesive system—from **custo
 ## Project Structure
 
 ```text
-electricity-erp/
+veytrix-erp/
+├── .github/workflows/ci.yml      # CI: backend tests + migration check, frontend build
 ├── docker-compose.yml            # PostgreSQL 16, Redis 7, optional Prometheus
 ├── .env.example                  # Sample environment variables
 ├── prometheus/prometheus.yml     # Prometheus scrape config
@@ -183,7 +184,7 @@ By default, `CELERY_ALWAYS_EAGER=true` in `.env` executes async billing jobs cle
 
 ## Demo Accounts (Password: `Veytrix2026!`)
 
-The login screen also includes **1-click role switcher buttons** for instant testing:
+In local development (`npm run dev`) the login screen also shows **1-click role switcher buttons** for instant testing. Production builds hide them unless you build with `VITE_DEMO_MODE=true`.
 
 | Role | Email | Access Scope |
 | :--- | :--- | :--- |
@@ -193,6 +194,22 @@ The login screen also includes **1-click role switcher buttons** for instant tes
 | `cashier` | `cashier@veytrix.local` | Payment recording, printable receipts, daily reconciliation |
 | `auditor` | `auditor@veytrix.local` | Read-only view across all ledgers + immutable audit logs |
 | `customer` | `elena.rostova@example.com` | Customer Self-Service Portal |
+
+---
+
+## Deploying to Production (Checklist)
+
+Set `ENVIRONMENT=production` in `.env`. The API then **refuses to start** until these are safe:
+
+- `JWT_SECRET_KEY` is a random value of 32+ characters (generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`). Anyone who knows the default dev secret can sign an admin token.
+- `AUTO_SEED_DEMO=false`. The demo seed creates an account for every role with the published password above.
+- `ALLOWED_ORIGINS` lists your real frontend origin(s).
+
+Also recommended:
+- Run the schema through Alembic (`alembic upgrade head`) rather than relying on the startup `create_all`.
+- Put the API behind a reverse proxy with TLS and a shared rate limiter (the built-in login throttle is per process).
+- Restrict who can reach `/metrics` (it is unauthenticated by design for Prometheus scraping).
+- Connect a real payment gateway before letting customers pay in the portal: today a portal payment is recorded as completed without any gateway confirmation.
 
 ---
 

@@ -49,8 +49,8 @@ import { UsersRbacPage } from './pages/UsersRbacPage';
 // add ONE entry to NAV_ITEMS with an existing group name, e.g.
 //   { key: 'sap_isu', group: 'Billing & Revenue', label: 'SAP IS-U Integration', subtitle: '...', icon: Link2, roles: ['admin'] },
 //   { key: 'system', group: 'Administration', label: 'System & Database', subtitle: '...', icon: Database, roles: ['admin'] },
-// then render the page for that key in <main> below. A group name that is not in NAV_GROUPS
-// still works: it becomes a new section after the listed ones.
+// (import the icon from lucide-react), then render the page for that key in <main> below.
+// A group name that is not in NAV_GROUPS still works: it becomes a new section after the listed ones.
 const NAV_GROUPS = ['Operations', 'Customers & Network', 'Billing & Revenue', 'Field & Assets', 'Administration'];
 
 const NAV_ITEMS = [

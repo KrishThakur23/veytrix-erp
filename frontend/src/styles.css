@@ -2739,6 +2739,9 @@ button.badge:focus-visible {
   html,
   body {
     background: #ffffff !important;
+    /* Modal.jsx locks body scrolling; never let that clip a multi-page print. */
+    overflow: visible !important;
+    height: auto !important;
   }
   .app-shell {
     display: block;

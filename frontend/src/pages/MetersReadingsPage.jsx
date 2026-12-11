@@ -236,8 +236,8 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 12 }}>
-        <div className="tabs" style={{ marginBottom: 0 }}>
+      <div className="section-bar">
+        <div className="tabs mb-0">
           <button className={`tab-btn ${tab === 'readings' ? 'active' : ''}`} onClick={() => setTab('readings')}>
             Monthly Readings & Consumption
           </button>
@@ -246,7 +246,7 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="button-group">
           <button
             className="btn btn-secondary"
             onClick={() => {
@@ -275,7 +275,7 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                 />
               </div>
               <input
-                style={{ width: 140 }}
+                className="input-period"
                 placeholder="Period YYYY-MM"
                 value={rPeriod}
                 onChange={(e) => setRPeriod(e.target.value)}
@@ -296,10 +296,10 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                     <th>Period & Date</th>
                     <th>Meter & Account</th>
                     <th>Customer</th>
-                    <th style={{ textAlign: 'right' }}>Previous</th>
-                    <th style={{ textAlign: 'right' }}>Current</th>
-                    <th style={{ textAlign: 'right' }}>Mult.</th>
-                    <th style={{ textAlign: 'right' }}>Consumption</th>
+                    <th className="text-right">Previous</th>
+                    <th className="text-right">Current</th>
+                    <th className="text-right">Mult.</th>
+                    <th className="text-right">Consumption</th>
                     <th>Billing</th>
                   </tr>
                 </thead>
@@ -307,25 +307,25 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                   {readingsData.items.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <div className="mono" style={{ fontWeight: 700 }}>{r.billing_period}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="mono fw-700">{r.billing_period}</div>
+                        <div className="cell-sub">
                           {formatDate(r.reading_date)} · {labelize(r.reading_source)}
                         </div>
                       </td>
                       <td>
-                        <div className="mono" style={{ fontWeight: 600 }}>{r.meter_serial}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="mono fw-600">{r.meter_serial}</div>
+                        <div className="mono cell-sub">
                           {r.connection_account_number}
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{r.customer_name}</div>
+                        <div className="fw-600">{r.customer_name}</div>
                         {r.connection_type ? <StatusBadge value={r.connection_type} /> : null}
                       </td>
-                      <td className="num" style={{ textAlign: 'right' }}>{r.previous_reading_kwh}</td>
-                      <td className="num" style={{ textAlign: 'right' }}>{r.current_reading_kwh}</td>
-                      <td className="num" style={{ textAlign: 'right' }}>{r.multiplier}×</td>
-                      <td className="num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent)' }}>
+                      <td className="num text-right">{r.previous_reading_kwh}</td>
+                      <td className="num text-right">{r.current_reading_kwh}</td>
+                      <td className="num text-right">{r.multiplier}×</td>
+                      <td className="num text-right fw-700 text-accent">
                         {formatKwh(r.consumption_kwh)}
                       </td>
                       <td>
@@ -389,8 +389,8 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                     <th>Meter Serial</th>
                     <th>Type & Hardware</th>
                     <th>Assigned Connection</th>
-                    <th style={{ textAlign: 'right' }}>Multiplier</th>
-                    <th style={{ textAlign: 'right' }}>Last Register</th>
+                    <th className="text-right">Multiplier</th>
+                    <th className="text-right">Last Register</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -398,25 +398,25 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                 <tbody>
                   {metersData.items.map((m) => (
                     <tr key={m.id}>
-                      <td className="mono" style={{ fontWeight: 700 }}>{m.meter_serial}</td>
+                      <td className="mono fw-700">{m.meter_serial}</td>
                       <td>
                         <div><StatusBadge value={m.meter_type} /></div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                        <div className="cell-sub">
                           {m.manufacturer} {m.model_number}
                         </div>
                       </td>
                       <td>
                         {m.connection_account_number ? (
                           <>
-                            <div className="mono" style={{ fontWeight: 600 }}>{m.connection_account_number}</div>
-                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{m.customer_name}</div>
+                            <div className="mono fw-600">{m.connection_account_number}</div>
+                            <div className="text-sm text-muted">{m.customer_name}</div>
                           </>
                         ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>Warehouse Stock</span>
+                          <span className="text-muted">Warehouse Stock</span>
                         )}
                       </td>
-                      <td className="num" style={{ textAlign: 'right' }}>{m.multiplier}×</td>
-                      <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>
+                      <td className="num text-right">{m.multiplier}×</td>
+                      <td className="num text-right fw-600">
                         {m.last_reading_kwh} kWh
                       </td>
                       <td><StatusBadge value={m.status} /></td>
@@ -544,7 +544,7 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
                 onChange={(e) => setMeterForm({ ...meterForm, initial_reading_kwh: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreateMeter(false)}>
                 Cancel
               </button>
@@ -585,17 +585,16 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
               />
             </div>
             <div className="form-field full">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <label className="checkbox-label">
                 <input
                   type="checkbox"
                   checked={assignForm.replace_existing}
                   onChange={(e) => setAssignForm({ ...assignForm, replace_existing: e.target.checked })}
-                  style={{ width: 'auto' }}
                 />
                 Automatically retire existing active meter if connection already has one
               </label>
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setAssignModalMeter(null)}>
                 Cancel
               </button>
@@ -674,21 +673,13 @@ export function MetersReadingsPage({ onRefreshDashboard, onToast, onOpenInvoice 
             </div>
             <div className="form-field">
               <label>Calculated Consumption</label>
-              <div
-                style={{
-                  padding: '8px 11px',
-                  borderRadius: 6,
-                  background: previewConsumption !== null ? 'var(--emerald-soft)' : 'var(--rose-soft)',
-                  color: previewConsumption !== null ? '#065f46' : '#991b1b',
-                  fontWeight: 700,
-                }}
-              >
+              <div className={`readout ${previewConsumption !== null ? '' : 'invalid'}`} aria-live="polite">
                 {previewConsumption !== null
                   ? `${formatKwh(previewConsumption)} (${mult}× mult.)`
                   : 'Current reading must be ≥ previous'}
               </div>
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowRecordReading(false)}>
                 Cancel
               </button>

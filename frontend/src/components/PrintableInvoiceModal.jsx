@@ -54,7 +54,7 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
       }
     >
       {error ? <div className="alert alert-error">{error}</div> : null}
-      {!doc && !error ? <p>Loading invoice document...</p> : null}
+      {!doc && !error ? <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" /> Loading invoice document...</div> : null}
       {doc && bill && customer && connection ? (
         <div className="doc-sheet">
           <div className="doc-top">
@@ -66,8 +66,8 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
                 Utility Tax ID: <span className="mono">{doc.utility_tax_id}</span>
               </div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+            <div className="text-right">
+              <div className="eyebrow">
                 Monthly Electricity Tax Invoice
               </div>
               <div className="mono" style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>
@@ -81,11 +81,11 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
 
           <div className="doc-meta-grid">
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <div className="eyebrow">
                 Billed Customer
               </div>
               <div style={{ fontWeight: 700, marginTop: 4 }}>{customer.full_name}</div>
-              <div className="mono" style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              <div className="mono text-sm text-secondary">
                 {customer.customer_code}
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -96,7 +96,7 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
             </div>
 
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <div className="eyebrow">
                 Connection & Metering Summary
               </div>
               <div style={{ fontSize: 12.5, marginTop: 4, display: 'grid', gap: 3 }}>
@@ -124,9 +124,9 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
               <tr>
                 <th>Charge Component</th>
                 <th>Description</th>
-                <th style={{ textAlign: 'right' }}>Qty / Units</th>
-                <th style={{ textAlign: 'right' }}>Rate</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
+                <th className="text-right">Qty / Units</th>
+                <th className="text-right">Rate</th>
+                <th className="text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -134,13 +134,13 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
                 <tr key={item.id}>
                   <td>{labelize(item.line_type)}</td>
                   <td>{item.description}</td>
-                  <td className="num" style={{ textAlign: 'right' }}>
+                  <td className="num text-right">
                     {Number(item.quantity).toFixed(2)}
                   </td>
-                  <td className="num" style={{ textAlign: 'right' }}>
+                  <td className="num text-right">
                     ${Number(item.unit_rate).toFixed(4)}
                   </td>
-                  <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>
+                  <td className="num text-right fw-600">
                     {formatCurrency(item.amount)}
                   </td>
                 </tr>
@@ -159,9 +159,9 @@ export function PrintableInvoiceModal({ billId, onClose, onRecordPayment }) {
             </div>
             <div className="doc-totals-row">
               <span>Total Billed Amount</span>
-              <span className="num" style={{ fontWeight: 700 }}>{formatCurrency(bill.total_amount)}</span>
+              <span className="num fw-700">{formatCurrency(bill.total_amount)}</span>
             </div>
-            <div className="doc-totals-row" style={{ color: 'var(--emerald)' }}>
+            <div className="doc-totals-row text-success">
               <span>Credit & Payments Applied</span>
               <span className="num">−{formatCurrency(bill.amount_paid)}</span>
             </div>

@@ -63,7 +63,11 @@ export function DashboardPage({
   };
 
   if (!summary) {
-    return <p>Loading utility operations overview...</p>;
+    return (
+      <div className="loading-state" role="status">
+        <span className="spinner" aria-hidden="true" /> Loading utility operations overview...
+      </div>
+    );
   }
 
   const maxPeriodBilled = Math.max(
@@ -75,8 +79,8 @@ export function DashboardPage({
     <>
       <div className="workflow-banner">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700 }}>
-            <Zap size={18} color="#fbbf24" />
+          <div className="workflow-banner-title">
+            <Zap size={18} aria-hidden="true" />
             Veytrix 2.0 — Intelligent Electricity Distribution Operations
           </div>
           <div className="workflow-steps-pills">
@@ -96,7 +100,7 @@ export function DashboardPage({
       </div>
 
       {liveJobEvent ? (
-        <div className="alert alert-info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="alert alert-info alert-bar" role="status">
           <div>
             <strong>Live Billing Job {liveJobEvent.job_code}:</strong> Status{' '}
             <span className="mono">{liveJobEvent.status}</span> · Processed{' '}
@@ -144,7 +148,7 @@ export function DashboardPage({
           </select>
 
           <input
-            style={{ width: 145 }}
+            className="input-period"
             placeholder="Period YYYY-MM"
             value={filters.billing_period}
             onChange={(e) => onFiltersChange({ ...filters, billing_period: e.target.value })}
@@ -171,7 +175,7 @@ export function DashboardPage({
         <div className="kpi-card">
           <div className="kpi-header">
             <span>Active Connections</span>
-            <div className="kpi-icon" style={{ background: 'var(--emerald-soft)', color: 'var(--emerald)' }}>
+            <div className="kpi-icon success" aria-hidden="true">
               <Bolt size={16} />
             </div>
           </div>
@@ -184,7 +188,7 @@ export function DashboardPage({
         <div className="kpi-card">
           <div className="kpi-header">
             <span>Consumption & Meters</span>
-            <div className="kpi-icon" style={{ background: 'var(--violet-soft)', color: 'var(--violet)' }}>
+            <div className="kpi-icon violet" aria-hidden="true">
               <Gauge size={16} />
             </div>
           </div>
@@ -197,7 +201,7 @@ export function DashboardPage({
         <div className="kpi-card">
           <div className="kpi-header">
             <span>Revenue & Collection</span>
-            <div className="kpi-icon" style={{ background: 'var(--emerald-soft)', color: 'var(--emerald)' }}>
+            <div className="kpi-icon success" aria-hidden="true">
               <DollarSign size={16} />
             </div>
           </div>
@@ -210,7 +214,7 @@ export function DashboardPage({
         <div className="kpi-card">
           <div className="kpi-header">
             <span>Receivables & Overdue</span>
-            <div className="kpi-icon" style={{ background: 'var(--rose-soft)', color: 'var(--rose)' }}>
+            <div className="kpi-icon danger" aria-hidden="true">
               <AlertTriangle size={16} />
             </div>
           </div>
@@ -225,25 +229,25 @@ export function DashboardPage({
         <div className="kpi-card">
           <div className="kpi-header">
             <span>Anomalies & Field Ops</span>
-            <div className="kpi-icon" style={{ background: 'var(--amber-soft)', color: 'var(--amber)' }}>
+            <div className="kpi-icon warning" aria-hidden="true">
               <ShieldAlert size={16} />
             </div>
           </div>
           <div className="kpi-value">
             {summary.open_anomaly_alerts} / {summary.pending_work_orders}
           </div>
-          <div className="kpi-sub" style={{ display: 'flex', gap: 10 }}>
+          <div className="kpi-sub kpi-links">
             <button
-              className="btn btn-ghost btn-sm"
-              style={{ padding: 0 }}
+              type="button"
+              className="btn-link"
               onClick={() => onNavigate('anomalies')}
             >
               {summary.open_anomaly_alerts} AI alerts
             </button>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <button
-              className="btn btn-ghost btn-sm"
-              style={{ padding: 0 }}
+              type="button"
+              className="btn-link"
               onClick={() => onNavigate('field_ops')}
             >
               <Wrench size={11} /> {summary.pending_work_orders} work orders
@@ -264,39 +268,37 @@ export function DashboardPage({
             </button>
           </div>
           <div className="card-body">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="metric-list">
               {(summary.by_connection_type || []).map((row) => {
                 const billed = Number(row.billed_amount || 0);
                 const collected = Number(row.collected_amount || 0);
                 const pct = billed > 0 ? Math.min(100, Math.round((collected / billed) * 100)) : 0;
                 return (
                   <div key={row.connection_type}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div className="metric-row-head">
+                      <div className="hstack">
                         <StatusBadge value={row.connection_type} />
-                        <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                        <span className="text-secondary">
                           {row.connections_count} connections · {formatKwh(row.consumption_kwh)}
                         </span>
                       </div>
-                      <span className="num" style={{ fontWeight: 700, fontSize: 13 }}>
+                      <span className="num fw-700">
                         {formatCurrency(billed)}
                       </span>
                     </div>
-                    <div style={{ height: 8, background: 'var(--slate-soft)', borderRadius: 999, overflow: 'hidden' }}>
+                    <div className="progress progress-lg">
                       <div
-                        style={{
-                          height: '100%',
-                          width: `${pct}%`,
-                          background:
-                            row.connection_type === 'industrial'
-                              ? 'var(--violet)'
-                              : row.connection_type === 'commercial'
-                              ? 'var(--amber)'
-                              : 'var(--accent)',
-                        }}
+                        className={`progress-bar ${
+                          row.connection_type === 'industrial'
+                            ? 'violet'
+                            : row.connection_type === 'commercial'
+                            ? 'warning'
+                            : ''
+                        }`}
+                        style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                    <div className="cell-sub">
                       {pct}% collected ({formatCurrency(collected)})
                     </div>
                   </div>
@@ -318,27 +320,31 @@ export function DashboardPage({
           </div>
           <div className="card-body">
             {(summary.recent_billing_periods || []).length === 0 ? (
-              <p style={{ color: 'var(--text-muted)' }}>No billing period data matching filters.</p>
+              <p className="text-muted">No billing period data matching filters.</p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="metric-list">
+                <div className="chart-legend" aria-hidden="true">
+                  <span><i className="progress-bar" /> Billed</span>
+                  <span><i className="progress-bar success" /> Collected</span>
+                </div>
                 {summary.recent_billing_periods.map((p) => {
                   const billedPct = Math.round((p.billed_amount / maxPeriodBilled) * 100);
                   const collPct = Math.round((p.collected_amount / maxPeriodBilled) * 100);
                   return (
                     <div key={p.billing_period}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
-                        <span className="mono" style={{ fontWeight: 700 }}>{p.billing_period}</span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
+                      <div className="metric-row-head">
+                        <span className="mono fw-700">{p.billing_period}</span>
+                        <span className="text-secondary">
                           {formatKwh(p.consumption_kwh)} · Billed <strong>{formatCurrency(p.billed_amount)}</strong> / Paid{' '}
-                          <strong style={{ color: 'var(--emerald)' }}>{formatCurrency(p.collected_amount)}</strong>
+                          <strong className="text-success">{formatCurrency(p.collected_amount)}</strong>
                         </span>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        <div style={{ height: 7, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${billedPct}%`, height: '100%', background: 'var(--accent)' }} />
+                      <div className="metric-bars">
+                        <div className="progress">
+                          <div className="progress-bar" style={{ width: `${billedPct}%` }} />
                         </div>
-                        <div style={{ height: 7, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${collPct}%`, height: '100%', background: 'var(--emerald)' }} />
+                        <div className="progress">
+                          <div className="progress-bar success" style={{ width: `${collPct}%` }} />
                         </div>
                       </div>
                     </div>
@@ -374,8 +380,8 @@ export function DashboardPage({
               <tbody>
                 {unbilledReadings.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                      <CheckCircle2 size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                    <td className="table-empty" colSpan={4}>
+                      <CheckCircle2 size={15} aria-hidden="true" />
                       All meter readings have been billed!
                     </td>
                   </tr>
@@ -383,14 +389,14 @@ export function DashboardPage({
                   unbilledReadings.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{r.customer_name}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="fw-600">{r.customer_name}</div>
+                        <div className="mono cell-sub">
                           {r.connection_account_number} · {r.meter_serial}
                         </div>
                       </td>
                       <td className="mono">{r.billing_period}</td>
-                      <td className="num" style={{ fontWeight: 600 }}>{formatKwh(r.consumption_kwh)}</td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="num fw-600">{formatKwh(r.consumption_kwh)}</td>
+                      <td className="text-right">
                         {canGenerateBills ? (
                           <button
                             className="btn btn-emerald btn-sm"
@@ -432,7 +438,7 @@ export function DashboardPage({
               <tbody>
                 {overdueBills.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                    <td className="table-empty" colSpan={4}>
                       No overdue invoices!
                     </td>
                   </tr>
@@ -440,19 +446,19 @@ export function DashboardPage({
                   overdueBills.map((b) => (
                     <tr key={b.id}>
                       <td>
-                        <div className="mono" style={{ fontWeight: 600 }}>{b.invoice_number}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--rose)' }}>Period {b.billing_period}</div>
+                        <div className="mono fw-600">{b.invoice_number}</div>
+                        <div className="cell-sub text-danger">Period {b.billing_period}</div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{b.customer_name}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="fw-600">{b.customer_name}</div>
+                        <div className="mono cell-sub">
                           {b.connection_account_number}
                         </div>
                       </td>
-                      <td className="num" style={{ fontWeight: 700, color: 'var(--rose)' }}>
+                      <td className="num fw-700 text-danger">
                         {formatCurrency(b.balance_due)}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="text-right">
                         <button className="btn btn-secondary btn-sm" onClick={() => onOpenInvoice(b.id)}>
                           <FileText size={13} /> View
                         </button>

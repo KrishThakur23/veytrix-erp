@@ -61,7 +61,7 @@ export function AnomaliesPage({ currentUser, onToast, onRefreshDashboard }) {
 
   return (
     <>
-      <div className="alert alert-warning" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="alert alert-warning hstack">
         <ShieldAlert size={18} />
         <div>
           <strong>Investigation Signal Notice:</strong> AI/ML Isolation Forest and statistical baseline
@@ -96,9 +96,9 @@ export function AnomaliesPage({ currentUser, onToast, onRefreshDashboard }) {
               <tr>
                 <th>Connection & Customer</th>
                 <th>Method & Severity</th>
-                <th style={{ textAlign: 'right' }}>Baseline</th>
-                <th style={{ textAlign: 'right' }}>Actual</th>
-                <th style={{ textAlign: 'right' }}>Risk Score</th>
+                <th className="text-right">Baseline</th>
+                <th className="text-right">Actual</th>
+                <th className="text-right">Risk Score</th>
                 <th>Findings</th>
                 <th>Status</th>
                 <th>Actions</th>
@@ -107,7 +107,7 @@ export function AnomaliesPage({ currentUser, onToast, onRefreshDashboard }) {
             <tbody>
               {alerts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <td className="table-empty" colSpan={8}>
                     No consumption anomaly alerts matching filter.
                   </td>
                 </tr>
@@ -115,38 +115,38 @@ export function AnomaliesPage({ currentUser, onToast, onRefreshDashboard }) {
                 alerts.map((a) => (
                   <tr key={a.id}>
                     <td>
-                      <div className="mono" style={{ fontWeight: 700 }}>{a.connection_account_number}</div>
-                      <div style={{ fontWeight: 600 }}>{a.customer_name}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <div className="mono fw-700">{a.connection_account_number}</div>
+                      <div className="fw-600">{a.customer_name}</div>
+                      <div className="cell-sub">
                         {a.feeder_zone} · Period {a.billing_period}
                       </div>
                     </td>
                     <td>
                       <StatusBadge value={a.severity} />
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                      <div className="cell-sub">
                         {labelize(a.detection_method)}
                       </div>
                     </td>
-                    <td className="num" style={{ textAlign: 'right' }}>{formatKwh(a.expected_kwh)}</td>
-                    <td className="num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--rose)' }}>
+                    <td className="num text-right">{formatKwh(a.expected_kwh)}</td>
+                    <td className="num text-right fw-700 text-danger">
                       {formatKwh(a.actual_kwh)}
                       <div style={{ fontSize: 11 }}>{Number(a.deviation_percent).toFixed(1)}%</div>
                     </td>
-                    <td className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>
+                    <td className="mono text-right fw-700">
                       {(Number(a.anomaly_score) * 100).toFixed(0)}%
                     </td>
                     <td style={{ maxWidth: 320, fontSize: 12.5 }}>
                       <div>{a.summary}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
+                      <div className="cell-sub">
                         Detected {formatDateTime(a.detected_at)}
                       </div>
                     </td>
                     <td>
                       {canAct ? (
                         <select
+                          className="select-sm"
                           value={a.status}
                           onChange={(e) => handleStatusChange(a.id, e.target.value)}
-                          style={{ fontSize: 12, padding: '4px 8px' }}
                         >
                           <option value="open">Open</option>
                           <option value="investigating">Investigating</option>

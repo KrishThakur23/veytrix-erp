@@ -200,46 +200,46 @@ export function ConnectionsPage({ tariffs, onRefreshDashboard, onToast }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Loading electricity connections...
+                  <td className="table-empty" colSpan={8}>
+                    <span className="spinner" aria-hidden="true" /> Loading electricity connections...
                   </td>
                 </tr>
               ) : data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                  <td className="table-empty" colSpan={8}>
                     No connections match the current filter.
                   </td>
                 </tr>
               ) : (
                 data.items.map((conn) => (
                   <tr key={conn.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{conn.account_number}</td>
+                    <td className="mono fw-700">{conn.account_number}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{conn.customer_name}</div>
-                      <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      <div className="fw-600">{conn.customer_name}</div>
+                      <div className="mono cell-sub">
                         {conn.customer_code}
                       </div>
                     </td>
                     <td>
                       <div><StatusBadge value={conn.connection_type} /></div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                      <div className="cell-sub">
                         {conn.tariff_code} · {conn.tariff_name}
                       </div>
                     </td>
                     <td>
                       <div>{conn.service_address}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{conn.feeder_zone}</div>
+                      <div className="cell-sub">{conn.feeder_zone}</div>
                     </td>
                     <td className="mono">
                       {conn.active_meter_serial ? (
                         <>
                           <div>{conn.active_meter_serial}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          <div className="cell-sub">
                             {conn.active_meter_last_reading} kWh
                           </div>
                         </>
                       ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>No active meter</span>
+                        <span className="text-muted">No active meter</span>
                       )}
                     </td>
                     <td className="num">{conn.sanctioned_load_kw} kW</td>
@@ -371,7 +371,7 @@ export function ConnectionsPage({ tariffs, onRefreshDashboard, onToast }) {
                 onChange={(e) => setForm({ ...form, sanctioned_load_kw: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
@@ -404,18 +404,17 @@ export function ConnectionsPage({ tariffs, onRefreshDashboard, onToast }) {
             </div>
             {actionModal.type === 'reconnect' ? (
               <div className="form-field full">
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <label className="checkbox-label">
                   <input
                     type="checkbox"
                     checked={applyFee}
                     onChange={(e) => setApplyFee(e.target.checked)}
-                    style={{ width: 'auto' }}
                   />
                   Apply standard tariff reconnection fee to next monthly invoice
                 </label>
               </div>
             ) : null}
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setActionModal(null)}>
                 Cancel
               </button>
@@ -487,7 +486,7 @@ export function ConnectionsPage({ tariffs, onRefreshDashboard, onToast }) {
                   <td>
                     <div>{ev.reason || '—'}</div>
                     {ev.notes ? (
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{ev.notes}</div>
+                      <div className="cell-sub">{ev.notes}</div>
                     ) : null}
                   </td>
                 </tr>

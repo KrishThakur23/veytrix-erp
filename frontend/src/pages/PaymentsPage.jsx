@@ -208,8 +208,8 @@ export function PaymentsPage({
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 12 }}>
-        <div className="tabs" style={{ marginBottom: 0 }}>
+      <div className="section-bar">
+        <div className="tabs mb-0">
           <button className={`tab-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}>
             Payment History ({data.total})
           </button>
@@ -260,7 +260,7 @@ export function PaymentsPage({
                     <th>Paid At</th>
                     <th>Method & Ref</th>
                     <th>Invoices Settled</th>
-                    <th style={{ textAlign: 'right' }}>Amount Paid</th>
+                    <th className="text-right">Amount Paid</th>
                     <th>Status</th>
                     <th></th>
                   </tr>
@@ -268,17 +268,17 @@ export function PaymentsPage({
                 <tbody>
                   {data.items.map((p) => (
                     <tr key={p.id}>
-                      <td className="mono" style={{ fontWeight: 700 }}>{p.receipt_number}</td>
+                      <td className="mono fw-700">{p.receipt_number}</td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{p.customer_name}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="fw-600">{p.customer_name}</div>
+                        <div className="mono cell-sub">
                           {p.customer_code}
                         </div>
                       </td>
                       <td>{formatDateTime(p.paid_at)}</td>
                       <td>
                         <div>{labelize(p.payment_method)}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="mono cell-sub">
                           {p.reference_number || '—'}
                         </div>
                       </td>
@@ -287,7 +287,7 @@ export function PaymentsPage({
                           <span className="badge badge-info">Account Credit</span>
                         ) : (
                           p.allocations.map((a) => (
-                            <div key={a.id} className="mono" style={{ fontSize: 12 }}>
+                            <div key={a.id} className="mono text-sm">
                               {a.invoice_number} ({formatCurrency(a.allocated_amount)})
                             </div>
                           ))
@@ -297,7 +297,7 @@ export function PaymentsPage({
                         {formatCurrency(p.amount)}
                       </td>
                       <td><StatusBadge value={p.status} /></td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td className="text-right">
                         <div className="row-actions">
                           <button className="btn btn-secondary btn-sm" onClick={() => onOpenReceipt(p.id)}>
                             <Receipt size={13} /> Receipt
@@ -311,6 +311,7 @@ export function PaymentsPage({
                                 setIsRefund(false);
                               }}
                               title="Reverse or Refund Payment"
+                              aria-label={`Reverse or refund payment ${p.receipt_number}`}
                             >
                               <RotateCcw size={13} />
                             </button>
@@ -351,7 +352,7 @@ export function PaymentsPage({
 
           {recReport ? (
             <>
-              <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+              <div className="kpi-grid kpi-grid-4">
                 <div className="kpi-card">
                   <div className="kpi-header">Gross Collected</div>
                   <div className="kpi-value">{formatCurrency(recReport.total_collected)}</div>
@@ -359,14 +360,14 @@ export function PaymentsPage({
                 </div>
                 <div className="kpi-card">
                   <div className="kpi-header">Reversed / Refunded</div>
-                  <div className="kpi-value" style={{ color: 'var(--rose)' }}>
+                  <div className="kpi-value text-danger">
                     {formatCurrency(recReport.total_reversed)}
                   </div>
                   <div className="kpi-sub">{recReport.reversed_count} reversed transactions</div>
                 </div>
                 <div className="kpi-card">
                   <div className="kpi-header">Net Settled</div>
-                  <div className="kpi-value" style={{ color: 'var(--emerald)' }}>
+                  <div className="kpi-value text-success">
                     {formatCurrency(recReport.net_settled)}
                   </div>
                   <div className="kpi-sub">
@@ -390,22 +391,22 @@ export function PaymentsPage({
                       <thead>
                         <tr>
                           <th>Method</th>
-                          <th style={{ textAlign: 'right' }}>Count</th>
-                          <th style={{ textAlign: 'right' }}>Gross</th>
-                          <th style={{ textAlign: 'right' }}>Reversed</th>
-                          <th style={{ textAlign: 'right' }}>Net Settled</th>
+                          <th className="text-right">Count</th>
+                          <th className="text-right">Gross</th>
+                          <th className="text-right">Reversed</th>
+                          <th className="text-right">Net Settled</th>
                         </tr>
                       </thead>
                       <tbody>
                         {recReport.by_method.map((m) => (
                           <tr key={m.payment_method}>
                             <td><strong>{labelize(m.payment_method)}</strong></td>
-                            <td className="num" style={{ textAlign: 'right' }}>{m.payment_count}</td>
-                            <td className="num" style={{ textAlign: 'right' }}>{formatCurrency(m.gross_collected)}</td>
-                            <td className="num" style={{ textAlign: 'right', color: 'var(--rose)' }}>
+                            <td className="num text-right">{m.payment_count}</td>
+                            <td className="num text-right">{formatCurrency(m.gross_collected)}</td>
+                            <td className="num text-right text-danger">
                               {formatCurrency(m.reversed_amount)}
                             </td>
-                            <td className="num" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--emerald)' }}>
+                            <td className="num text-right fw-700 text-success">
                               {formatCurrency(m.net_amount)}
                             </td>
                           </tr>
@@ -425,28 +426,28 @@ export function PaymentsPage({
                         <tr>
                           <th>Batch Code</th>
                           <th>Window</th>
-                          <th style={{ textAlign: 'right' }}>Net Settled</th>
+                          <th className="text-right">Net Settled</th>
                           <th>Closed At</th>
                         </tr>
                       </thead>
                       <tbody>
                         {recReport.recent_batches.length === 0 ? (
                           <tr>
-                            <td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                            <td className="table-empty" colSpan={4}>
                               No reconciliation batches closed yet.
                             </td>
                           </tr>
                         ) : (
                           recReport.recent_batches.map((b) => (
                             <tr key={b.id}>
-                              <td className="mono" style={{ fontWeight: 700 }}>{b.batch_code}</td>
-                              <td style={{ fontSize: 12 }}>
+                              <td className="mono fw-700">{b.batch_code}</td>
+                              <td className="text-sm">
                                 {formatDate(b.period_start)} – {formatDate(b.period_end)}
                               </td>
-                              <td className="num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                              <td className="num text-right fw-700">
                                 {formatCurrency(b.net_settled)}
                               </td>
-                              <td style={{ fontSize: 12 }}>{formatDateTime(b.created_at)}</td>
+                              <td className="text-sm">{formatDateTime(b.created_at)}</td>
                             </tr>
                           ))
                         )}
@@ -481,7 +482,7 @@ export function PaymentsPage({
             </div>
 
             {custAccount ? (
-              <div className="alert alert-info full" style={{ marginBottom: 0 }}>
+              <div className="alert alert-info full mb-0">
                 Account Outstanding: <strong>{formatCurrency(custAccount.customer.outstanding_balance)}</strong> ·{' '}
                 Open Invoices: <strong>{openBills.length}</strong> · Existing Credit:{' '}
                 <strong>{formatCurrency(custAccount.customer.credit_balance)}</strong>
@@ -553,7 +554,7 @@ export function PaymentsPage({
                 onChange={(e) => setPayForm({ ...payForm, idempotency_key: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowPayModal(false)}>
                 Cancel
               </button>
@@ -568,7 +569,7 @@ export function PaymentsPage({
       {reverseTarget ? (
         <Modal title={`Reverse Payment ${reverseTarget.receipt_number}`} onClose={() => setReverseTarget(null)}>
           <form onSubmit={handleReverseSubmit} className="form-grid">
-            <div className="alert alert-warning full" style={{ marginBottom: 0 }}>
+            <div className="alert alert-warning full mb-0">
               Reversing <strong>{formatCurrency(reverseTarget.amount)}</strong> will reopen its
               allocated invoice balances and record an audit trail entry.
             </div>
@@ -581,17 +582,16 @@ export function PaymentsPage({
               />
             </div>
             <div className="form-field full">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label className="hstack">
                 <input
                   type="checkbox"
                   checked={isRefund}
                   onChange={(e) => setIsRefund(e.target.checked)}
-                  style={{ width: 'auto' }}
                 />
                 Mark as customer refund (instead of bank/ACH reversal)
               </label>
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setReverseTarget(null)}>
                 Cancel
               </button>

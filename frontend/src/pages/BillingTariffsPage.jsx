@@ -222,8 +222,8 @@ export function BillingTariffsPage({
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 12 }}>
-        <div className="tabs" style={{ marginBottom: 0 }}>
+      <div className="section-bar">
+        <div className="tabs mb-0">
           <button className={`tab-btn ${tab === 'bills' ? 'active' : ''}`} onClick={() => setTab('bills')}>
             Monthly Bills ({billsData.total})
           </button>
@@ -235,7 +235,7 @@ export function BillingTariffsPage({
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="button-group">
           {tab === 'bills' && canBill ? (
             <>
               <button className="btn btn-secondary" onClick={handleEstimatedBilling}>
@@ -276,7 +276,7 @@ export function BillingTariffsPage({
                 />
               </div>
               <input
-                style={{ width: 140 }}
+                className="input-period"
                 placeholder="Period YYYY-MM"
                 value={periodFilter}
                 onChange={(e) => setPeriodFilter(e.target.value)}
@@ -300,9 +300,9 @@ export function BillingTariffsPage({
                     <th>Invoice #</th>
                     <th>Customer & Connection</th>
                     <th>Period</th>
-                    <th style={{ textAlign: 'right' }}>Consumption</th>
-                    <th style={{ textAlign: 'right' }}>Total Billed</th>
-                    <th style={{ textAlign: 'right' }}>Balance Due</th>
+                    <th className="text-right">Consumption</th>
+                    <th className="text-right">Total Billed</th>
+                    <th className="text-right">Balance Due</th>
                     <th>Due Date</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -312,20 +312,20 @@ export function BillingTariffsPage({
                   {billsData.items.map((b) => (
                     <tr key={b.id}>
                       <td>
-                        <div className="mono" style={{ fontWeight: 700 }}>{b.invoice_number}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="mono fw-700">{b.invoice_number}</div>
+                        <div className="cell-sub">
                           {b.tariff_name} {b.is_estimated ? '· [EST]' : ''}
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{b.customer_name}</div>
-                        <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                        <div className="fw-600">{b.customer_name}</div>
+                        <div className="mono cell-sub">
                           {b.connection_account_number}
                         </div>
                       </td>
                       <td className="mono">{b.billing_period}</td>
-                      <td className="num" style={{ textAlign: 'right' }}>{formatKwh(b.consumption_kwh)}</td>
-                      <td className="num" style={{ textAlign: 'right', fontWeight: 600 }}>
+                      <td className="num text-right">{formatKwh(b.consumption_kwh)}</td>
+                      <td className="num text-right fw-600">
                         {formatCurrency(b.total_amount)}
                       </td>
                       <td
@@ -353,6 +353,7 @@ export function BillingTariffsPage({
                                 setAdjustBill(b);
                               }}
                               title="Credit / Debit Adjustment"
+                              aria-label={`Credit / debit adjustment for ${b.invoice_number}`}
                             >
                               <SlidersHorizontal size={13} />
                             </button>
@@ -363,7 +364,12 @@ export function BillingTariffsPage({
                             </button>
                           ) : null}
                           {canBill && Number(b.amount_paid) === 0 && b.status !== 'void' ? (
-                            <button className="btn btn-ghost btn-sm" onClick={() => handleVoidBill(b)} title="Void invoice">
+                            <button
+                              className="btn btn-ghost btn-sm btn-icon"
+                              onClick={() => handleVoidBill(b)}
+                              title="Void invoice"
+                              aria-label={`Void invoice ${b.invoice_number}`}
+                            >
                               <Trash2 size={13} />
                             </button>
                           ) : null}
@@ -406,7 +412,7 @@ export function BillingTariffsPage({
                   <th>Job Code</th>
                   <th>Period</th>
                   <th>Progress</th>
-                  <th style={{ textAlign: 'right' }}>Total Billed</th>
+                  <th className="text-right">Total Billed</th>
                   <th>Status</th>
                   <th>Completed</th>
                   <th></th>
@@ -415,7 +421,7 @@ export function BillingTariffsPage({
               <tbody>
                 {jobs.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                    <td className="table-empty" colSpan={7}>
                       No async billing jobs launched yet.
                     </td>
                   </tr>
@@ -424,21 +430,28 @@ export function BillingTariffsPage({
                     const pct = j.total_items > 0 ? Math.round((j.processed_items / j.total_items) * 100) : 100;
                     return (
                       <tr key={j.id}>
-                        <td className="mono" style={{ fontWeight: 700 }}>{j.job_code}</td>
+                        <td className="mono fw-700">{j.job_code}</td>
                         <td className="mono">{j.billing_period}</td>
                         <td style={{ minWidth: 200 }}>
-                          <div style={{ fontSize: 12, marginBottom: 4 }}>
+                          <div className="text-sm" style={{ marginBottom: 4 }}>
                             {j.succeeded_items} ok / {j.failed_items} failed (of {j.total_items})
                           </div>
-                          <div style={{ height: 6, background: 'var(--slate-soft)', borderRadius: 4, overflow: 'hidden' }}>
-                            <div style={{ width: `${pct}%`, height: '100%', background: 'var(--accent)' }} />
+                          <div
+                            className="progress"
+                            role="progressbar"
+                            aria-valuenow={pct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`Job ${j.job_code} progress`}
+                          >
+                            <div className="progress-bar" style={{ width: `${pct}%` }} />
                           </div>
                         </td>
-                        <td className="num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <td className="num text-right fw-700">
                           {formatCurrency(j.total_billed_amount)}
                         </td>
                         <td><StatusBadge value={j.status} /></td>
-                        <td style={{ fontSize: 12 }}>{formatDateTime(j.completed_at)}</td>
+                        <td className="text-sm">{formatDateTime(j.completed_at)}</td>
                         <td>
                           {canBill && j.failed_reading_ids?.length > 0 ? (
                             <button
@@ -471,7 +484,7 @@ export function BillingTariffsPage({
               <div className="card-header">
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="mono" style={{ fontWeight: 700 }}>{t.code} v{t.version}</span>
+                    <span className="mono fw-700">{t.code} v{t.version}</span>
                     <StatusBadge value={t.connection_type} />
                     <StatusBadge value={t.billing_model} />
                     {t.is_default ? <span className="badge badge-success">Default</span> : null}
@@ -505,7 +518,7 @@ export function BillingTariffsPage({
                   <strong>{Number(t.subsidy_percent).toFixed(1)}%</strong>
                 </div>
                 {t.billing_model === 'time_of_use' ? (
-                  <div className="alert alert-info" style={{ marginBottom: 10 }}>
+                  <div className="alert alert-info" style={{ marginBottom: 12 }}>
                     TOU Peak Rate: <strong>${Number(t.peak_rate_per_kwh || 0).toFixed(4)}/kWh</strong> · Off-Peak:{' '}
                     <strong>${Number(t.off_peak_rate_per_kwh || 0).toFixed(4)}/kWh</strong>
                   </div>
@@ -515,7 +528,7 @@ export function BillingTariffsPage({
                     <tr>
                       <th>Tier</th>
                       <th>Range (kWh)</th>
-                      <th style={{ textAlign: 'right' }}>Rate / kWh</th>
+                      <th className="text-right">Rate / kWh</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -523,7 +536,7 @@ export function BillingTariffsPage({
                       <tr key={s.id}>
                         <td>Tier {s.tier_order}</td>
                         <td className="mono">{Number(s.min_kwh)} – {s.max_kwh ? Number(s.max_kwh) : '∞'}</td>
-                        <td className="num" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        <td className="num text-right fw-700">
                           ${Number(s.rate_per_kwh).toFixed(4)}
                         </td>
                       </tr>
@@ -550,11 +563,11 @@ export function BillingTariffsPage({
                 value={cyclePeriod}
                 onChange={(e) => setCyclePeriod(e.target.value)}
               />
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <span className="text-sm text-muted">
                 Creates a background BillingJob processed in batches, publishing live progress via SSE.
               </span>
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCycleModal(false)}>
                 Cancel
               </button>
@@ -601,7 +614,7 @@ export function BillingTariffsPage({
                 onChange={(e) => setAdjForm({ ...adjForm, reason: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setAdjustBill(null)}>
                 Cancel
               </button>
@@ -655,7 +668,7 @@ export function BillingTariffsPage({
                 onChange={(e) => setVerForm({ ...verForm, subsidy_percent: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setVersionBaseTariff(null)}>
                 Cancel
               </button>
@@ -770,7 +783,7 @@ export function BillingTariffsPage({
                 onChange={(e) => setTariffForm({ ...tariffForm, subsidy_percent: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowTariffModal(false)}>
                 Cancel
               </button>

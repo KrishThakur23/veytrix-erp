@@ -173,15 +173,15 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
               {orders.map((wo) => (
                 <tr key={wo.id}>
                   <td>
-                    <div className="mono" style={{ fontWeight: 700 }}>{wo.work_order_number}</div>
-                    <div style={{ fontWeight: 600 }}>{wo.title}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    <div className="mono fw-700">{wo.work_order_number}</div>
+                    <div className="fw-600">{wo.title}</div>
+                    <div className="cell-sub">
                       Source: {labelize(wo.source)} · {formatDateTime(wo.created_at)}
                     </div>
                   </td>
                   <td>
-                    <div style={{ fontWeight: 600 }}>{wo.customer_name}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <div className="fw-600">{wo.customer_name}</div>
+                    <div className="text-sm text-muted">
                       {wo.connection_account_number || wo.customer_code}
                       {wo.service_address ? ` · ${wo.service_address}` : ''}
                     </div>
@@ -190,7 +190,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                     <div>{labelize(wo.request_type)}</div>
                     <div style={{ marginTop: 4 }}><StatusBadge value={wo.priority} /></div>
                   </td>
-                  <td>{wo.assigned_technician_name || <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>}</td>
+                  <td>{wo.assigned_technician_name || <span className="text-muted">Unassigned</span>}</td>
                   <td style={{ maxWidth: 260, fontSize: 12 }}>
                     <div>{wo.inspection_notes || wo.description}</div>
                     {wo.photo_urls?.length > 0 ? (
@@ -303,7 +303,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
               />
             </div>
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </button>
@@ -367,7 +367,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                 />
               </div>
             ) : null}
-            <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="form-actions">
               <button type="button" className="btn btn-secondary" onClick={() => setEditWo(null)}>
                 Cancel
               </button>

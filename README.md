@@ -63,8 +63,8 @@ veytrix-erp/
 │   │   ├── celery_app.py         # Celery + Redis configuration
 │   │   ├── tasks.py              # Async batch billing job execution + SSE events
 │   │   ├── seed.py               # Demo dataset seeder (users, tariffs, 20 accounts, telemetry, anomalies)
-│   │   ├── routers/              # REST API endpoints (auth, customers, connections, meters, smart_meters, anomalies, field_ops, billing, payments, jobs, audit, dashboard)
-│   │   └── services/             # Auth/RBAC, audit, billing engine, ML anomaly detector, smart meter service, metrics
+│   │   ├── routers/              # REST API endpoints (auth, customers, connections, meters, smart_meters, anomalies, field_ops, billing, payments, jobs, audit, dashboard, sap_isu)
+│   │   └── services/             # Auth/RBAC, audit, billing engine, ML anomaly detector, smart meter service, metrics, sap_isu/ (SAP IS-U connector + outbox), plausibility, dunning, move-in/out
 │   ├── scripts/
 │   │   ├── seed_scale.py         # Bulk 10,000-household simulator
 │   │   └── simulate_smart_meters.py
@@ -194,6 +194,77 @@ In local development (`npm run dev`) the login screen also shows **1-click role 
 | `cashier` | `cashier@veytrix.local` | Payment recording, printable receipts, daily reconciliation |
 | `auditor` | `auditor@veytrix.local` | Read-only view across all ledgers + immutable audit logs |
 | `customer` | `elena.rostova@example.com` | Customer Self-Service Portal |
+
+---
+
+## SAP IS-U Integration
+
+Veytrix can push its master and transaction data to **SAP IS-U / S/4HANA Utilities**. The
+integration is **off by default** and, until real credentials are configured, runs a
+deterministic **mock connector** that never touches the network.
+
+**Enable it** in `.env` (all settings are documented in `.env.example`):
+
+```bash
+SAP_ISU_ENABLED=true
+SAP_ISU_MODE=mock          # safe demo mode; switch to odata for a real system
+# For SAP_ISU_MODE=odata also set:
+SAP_ISU_BASE_URL=https://sap-gw.example.com:44300
+SAP_ISU_CLIENT=100
+SAP_ISU_USERNAME=...
+SAP_ISU_PASSWORD=...
+SAP_ISU_COMPANY_CODE=1000
+SAP_ISU_DIVISION=01
+```
+
+If `odata` is selected but the URL or credentials are missing, the app falls back to the
+mock connector and reports the reason at `GET /api/v1/sap-isu/status`. The password is
+never returned by any endpoint; the status shows only the SAP host and whether
+credentials are configured.
+
+**How it works.** Creating a customer, connection, meter, meter reading, bill or payment
+queues a job in an outbox (`sap_isu_sync_jobs`); a failure there never breaks the
+original request. `POST /api/v1/sap-isu/sync-jobs/process` (or the Celery task
+`veytrix.process_sap_isu_outbox`) pushes due jobs parent-first, retries failures with
+exponential backoff (`pending` → `failed` → `dead` after `SAP_ISU_MAX_ATTEMPTS`), and
+records the SAP keys in `sap_isu_object_links`. A job whose parent object does not exist
+in SAP yet waits until it does. The OData connector uses basic auth, the `sap-client`
+parameter and the X-CSRF-Token fetch-then-modify flow.
+
+| Veytrix record | SAP IS-U objects |
+| --- | --- |
+| Customer | Business Partner (person/organisation) + Contract Account |
+| Connection | Connection Object, Premise, Installation (rate category from the tariff), Contract (move-in/move-out dates) |
+| Meter | Device with serial number and kWh register |
+| Meter reading | Meter reading result (reason periodic / move-in / move-out / interim) |
+| Bill | Billing / print document with line items |
+| Payment | FI-CA payment document clearing the bill(s) |
+
+> **Caveat:** field names follow common IS-U terms, but the exact OData services, entity
+> sets and properties differ by SAP release and by what each customer exposes. Before
+> going live, match them to the target system's `$metadata` (`SAP_ISU_SERVICE_PATH`,
+> `SAP_ISU_ENTITY_SET_OVERRIDES`) and agree whether SAP or Veytrix is the billing master,
+> so customers are not billed twice.
+
+**IS-U style processes** (work whether SAP is on or off), under `/api/v1/sap-isu`:
+
+- **Meter reading plausibility**: every new reading is compared with the expected
+  consumption (average daily use x days since the last reading, tolerances
+  `MR_PLAUSIBILITY_*`). Implausible readings are flagged, never blocked, listed at
+  `GET /plausibility/implausible`, and approved or corrected with
+  `POST /plausibility/{reading_id}/resolve`. They are held back from SAP until resolved.
+- **Dunning**: `POST /dunning/run` assigns dunning levels to overdue bills (1 reminder,
+  2 final notice, 3 disconnection request; thresholds `DUNNING_LEVEL*_DAYS`), writes one
+  notice per bill and level, and at level 3 opens a disconnection work order unless one
+  is already open. Notices of paid bills are marked cleared. List with `GET /dunning/notices`.
+- **Move-in / move-out**: `POST /move-in` creates the new contract (connection) for a
+  premise, installs a meter and records a move-in reading; `POST /move-out` records the
+  final reading, creates the final bill (or marks it for final billing) and closes the
+  connection. A vacated premise can be reused with `premise_connection_id`.
+
+The **SAP IS-U** page (`frontend/src/pages/SapIsuPage.jsx`; add it to the navigation in `App.jsx`) shows the integration status,
+queue, object links, dunning, plausibility review and move-in/move-out forms. Admins and
+billing officers can act; auditors can view.
 
 ---
 

@@ -58,12 +58,13 @@ veytrix-erp/
 │   ├── alembic/                  # Alembic migration scripts
 │   ├── app/
 │   │   ├── main.py               # FastAPI app, lifespan seeding, /health, /metrics
+│   │   ├── db_config.py          # Online vs. local database resolution and SQLite fallback
 │   │   ├── models.py             # SQLAlchemy 2.0 ORM schema
 │   │   ├── schemas.py            # Pydantic v2 request/response contracts
 │   │   ├── celery_app.py         # Celery + Redis configuration
 │   │   ├── tasks.py              # Async batch billing job execution + SSE events
 │   │   ├── seed.py               # Demo dataset seeder (users, tariffs, 20 accounts, telemetry, anomalies)
-│   │   ├── routers/              # REST API endpoints (auth, customers, connections, meters, smart_meters, anomalies, field_ops, billing, payments, jobs, audit, dashboard)
+│   │   ├── routers/              # REST API endpoints (auth, customers, connections, meters, smart_meters, anomalies, field_ops, billing, payments, jobs, audit, dashboard, system)
 │   │   └── services/             # Auth/RBAC, audit, billing engine, ML anomaly detector, smart meter service, metrics
 │   ├── scripts/
 │   │   ├── seed_scale.py         # Bulk 10,000-household simulator
@@ -182,6 +183,33 @@ By default, `CELERY_ALWAYS_EAGER=true` in `.env` executes async billing jobs cle
 
 ---
 
+## Local vs. Online Database
+
+The API picks its database at startup, in this order:
+
+1. **`ONLINE_DATABASE_URL`** — a full connection string from a hosted provider (Supabase, Neon, Amazon RDS, Azure Database for PostgreSQL, ...). `postgres://` and `postgresql://` URLs are accepted and mapped to the installed `psycopg` driver.
+2. **`DB_HOST` + `DB_USER` + `DB_PASSWORD` + `DB_NAME`** (plus optional `DB_PORT`, `DB_ENGINE`) — handy when the password has special characters, since nothing needs escaping. Setting only some of the four is treated as a configuration error.
+3. Otherwise the **local `DATABASE_URL`** (the docker-compose PostgreSQL, or SQLite), exactly as before.
+
+For online PostgreSQL the API adds `sslmode=require` (change with `DB_SSLMODE`, add a CA with `DB_SSL_ROOT_CERT`) and a `DB_CONNECT_TIMEOUT`, unless the URL already sets them, and uses a connection pool with `pool_pre_ping` and `DB_POOL_RECYCLE` (default 1800 s) so connections dropped by the provider are replaced. See the "Online database (optional)" section of `.env.example` for examples.
+
+To move to an online database:
+```bash
+# in .env
+ONLINE_DATABASE_URL=postgresql://<user>:<password>@<host>:5432/<dbname>
+# create the schema there, then restart the API
+cd backend && alembic upgrade head
+```
+Alembic uses the same resolved database as the app. With `AUTO_SEED_DEMO=true` the demo data is also seeded into the online database on first start, so turn it off for real data. MySQL is supported in the URL handling (`DB_ENGINE=mysql` or `mysql://`), but its driver is optional: `pip install PyMySQL` first. With Supabase, use the direct or **session pooler** connection string (port 5432); the transaction pooler (port 6543) can fail with prepared-statement errors under psycopg.
+
+**Fallback rules**
+- **Online credentials set but unreachable** → the API refuses to start with a clear error (password masked). It never falls back to a local database in this case, because writing to a local file would silently split your data.
+- **No online credentials and the local server is unreachable** → in development (`LOCAL_DB_FALLBACK=true`, the default) the API logs a warning and uses the SQLite file `backend/local_veytrix.db`, so it runs out of the box without Docker. In production (`ENVIRONMENT=production`) the fallback is always off and the API fails instead.
+
+The startup log shows which database is in use, e.g. `Database: mode=online backend=postgresql url=postgresql+psycopg://app:***@db.example.com:5432/erp`. Admins can see the same (mode, masked URL, server version, migration status, pool) at `GET /api/v1/system/database` (auditors read-only), and check credentials for another database with `POST /api/v1/system/database/test`. That test only opens one connection and runs `SELECT 1`: it never saves the credentials or switches the running app, and it is audit-logged without them.
+
+---
+
 ## Demo Accounts (Password: `Veytrix2026!`)
 
 In local development (`npm run dev`) the login screen also shows **1-click role switcher buttons** for instant testing. Production builds hide them unless you build with `VITE_DEMO_MODE=true`.
@@ -207,6 +235,7 @@ Set `ENVIRONMENT=production` in `.env`. The API then **refuses to start** until 
 
 Also recommended:
 - Run the schema through Alembic (`alembic upgrade head`) rather than relying on the startup `create_all`.
+- For a hosted database, set `ONLINE_DATABASE_URL` (or the `DB_*` fields) and keep `DB_SSLMODE=require` or stricter; see [Local vs. Online Database](#local-vs-online-database). The SQLite fallback is always off in production.
 - Put the API behind a reverse proxy with TLS and a shared rate limiter (the built-in login throttle is per process).
 - Restrict who can reach `/metrics` (it is unauthenticated by design for Prometheus scraping).
 - Connect a real payment gateway before letting customers pay in the portal: today a portal payment is recorded as completed without any gateway confirmation.

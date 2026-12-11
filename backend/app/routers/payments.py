@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import get_settings
@@ -44,6 +45,9 @@ from app.services.metrics import payments_recorded_total
 from app.services.queries import enrich_customers, serialize_payment
 
 router = APIRouter(prefix="/api/v1/payments", tags=["Payments & Reconciliation"])
+
+# Cash and cheques are collected at the counter; a customer cannot record those themselves.
+CUSTOMER_SELF_SERVICE_METHODS = {PaymentMethod.online_upi, PaymentMethod.card, PaymentMethod.bank_transfer}
 
 
 def _load_payment(db: Session, payment_id: int) -> Payment:
@@ -133,26 +137,57 @@ def create_payment(
 ) -> PaymentOut:
     if actor.role == UserRole.customer:
         ensure_customer_access(actor, payload.customer_id)
+        if payload.payment_method not in CUSTOMER_SELF_SERVICE_METHODS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Customers can only pay online (UPI, card or bank transfer).",
+            )
+        if not (payload.reference_number and payload.reference_number.strip()):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A payment reference number is required for online payments.",
+            )
 
     effective_key = idempotency_key_header or payload.idempotency_key
     recorded_by = actor.full_name if actor.role == UserRole.customer else payload.recorded_by
 
-    payment, replayed = record_customer_payment(
-        db,
-        customer_id=payload.customer_id,
-        amount=payload.amount,
-        payment_method=payload.payment_method,
-        bill_id=payload.bill_id,
-        allocate_excess_to_account=payload.allocate_excess_to_account,
-        idempotency_key=effective_key,
-        reference_number=payload.reference_number,
-        recorded_by=recorded_by,
-        notes=payload.notes,
-        actor=actor,
-    )
+    def _record() -> tuple[Payment, bool]:
+        return record_customer_payment(
+            db,
+            customer_id=payload.customer_id,
+            amount=payload.amount,
+            payment_method=payload.payment_method,
+            bill_id=payload.bill_id,
+            allocate_excess_to_account=payload.allocate_excess_to_account,
+            idempotency_key=effective_key,
+            reference_number=payload.reference_number,
+            recorded_by=recorded_by,
+            notes=payload.notes,
+            actor=actor,
+        )
+
+    try:
+        payment, replayed = _record()
+        if not replayed:
+            db.commit()
+    except IntegrityError:
+        # Two concurrent requests raced on the same Idempotency-Key or receipt number.
+        # Roll back and try once more: a duplicate key now replays the winner's payment
+        # (or returns 409 if the parameters differ) instead of failing with a 500.
+        db.rollback()
+        try:
+            payment, replayed = _record()
+            if not replayed:
+                db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A conflicting payment was recorded at the same time. Please retry.",
+            ) from exc
+
     if not replayed:
         payments_recorded_total.labels(method=payload.payment_method.value).inc()
-        db.commit()
         event_bus.publish(
             "payment_recorded",
             {

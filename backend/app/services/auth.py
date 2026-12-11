@@ -59,20 +59,20 @@ def decode_token(token: str) -> dict:
         ) from exc
 
 
-def get_current_user(
-    request: Request,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    token: str | None = Query(default=None, include_in_schema=False),
-    db: Session = Depends(get_db),
-) -> User:
-    raw_token = credentials.credentials if credentials else token
+def _resolve_user(raw_token: str | None, request: Request, db: Session) -> User:
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required. Provide a Bearer token.",
         )
     payload = decode_token(raw_token)
-    user_id = int(payload["sub"])
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token.",
+        ) from exc
     user = db.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
     if not user or not user.is_active:
         raise HTTPException(
@@ -81,6 +81,31 @@ def get_current_user(
         )
     request.state.actor_user = user
     return user
+
+
+def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Authenticate with the `Authorization: Bearer <token>` header only.
+
+    Tokens in query strings end up in proxy/server access logs and browser history, so
+    they are not accepted here. The one exception is the SSE stream (see below), because
+    the browser `EventSource` API cannot send custom headers.
+    """
+    return _resolve_user(credentials.credentials if credentials else None, request, db)
+
+
+def get_current_user_for_stream(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Query(default=None, include_in_schema=False),
+    db: Session = Depends(get_db),
+) -> User:
+    """Like `get_current_user`, but also accepts `?token=` for `EventSource` clients."""
+    raw_token = credentials.credentials if credentials else token
+    return _resolve_user(raw_token, request, db)
 
 
 def require_roles(*allowed_roles: UserRole) -> Callable[[User], User]:

@@ -35,11 +35,9 @@ export function PaymentsPage({
   const [isRefund, setIsRefund] = useState(false);
 
   const [recReport, setRecReport] = useState(null);
-  const [recStart, setRecStart] = useState(() => {
-    const d = new Date();
-    d.setDate(1);
-    return d.toISOString().slice(0, 10);
-  });
+  // First day of the current month in local time. (toISOString() converts to UTC, which
+  // gives the previous month's last day in time zones ahead of UTC, e.g. India before 05:30.)
+  const [recStart, setRecStart] = useState(() => `${todayISO().slice(0, 8)}01`);
   const [recEnd, setRecEnd] = useState(todayISO());
 
   const [payForm, setPayForm] = useState({
@@ -153,6 +151,7 @@ export function PaymentsPage({
           payment_method: payForm.payment_method,
           reference_number: payForm.reference_number || null,
           notes: payForm.notes || null,
+          recorded_by: currentUser.full_name?.slice(0, 100) || 'Billing Desk',
         },
         payForm.idempotency_key || undefined
       );

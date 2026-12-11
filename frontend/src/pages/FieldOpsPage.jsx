@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, CheckCircle, Plus, Wrench } from 'lucide-react';
-import { api } from '../api';
+import { api, openProtectedFile } from '../api';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatDateTime, labelize } from '../utils';
@@ -8,6 +8,8 @@ import { formatDateTime, labelize } from '../utils';
 export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
   const canCreate = ['admin', 'billing_officer', 'field_technician'].includes(currentUser.role);
   const canUpdate = ['admin', 'field_technician', 'billing_officer'].includes(currentUser.role);
+  // The photo upload endpoint only allows admins and field technicians.
+  const canUploadPhoto = ['admin', 'field_technician'].includes(currentUser.role);
 
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
@@ -104,7 +106,7 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
         priority: editForm.priority,
         inspection_notes: editForm.inspection_notes || null,
       });
-      if (photoFile) {
+      if (photoFile && canUploadPhoto) {
         await api.uploadWorkOrderPhoto(editWo.id, photoFile);
       }
       setEditWo(null);
@@ -194,16 +196,15 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                     {wo.photo_urls?.length > 0 ? (
                       <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {wo.photo_urls.map((url, idx) => (
-                          <a
+                          <button
                             key={url}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
+                            type="button"
+                            onClick={() => openProtectedFile(url).catch((err) => onToast(err.message))}
                             className="badge badge-info"
-                            style={{ textDecoration: 'none' }}
+                            style={{ border: 'none', cursor: 'pointer' }}
                           >
                             <Camera size={11} /> Photo {idx + 1}
-                          </a>
+                          </button>
                         ))}
                       </div>
                     ) : null}
@@ -356,14 +357,16 @@ export function FieldOpsPage({ currentUser, onToast, onRefreshDashboard }) {
                 onChange={(e) => setEditForm({ ...editForm, inspection_notes: e.target.value })}
               />
             </div>
-            <div className="form-field full">
-              <label>Upload Inspection Photo / Evidence (PNG/JPG)</label>
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp,.gif,.txt"
-                onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-              />
-            </div>
+            {canUploadPhoto ? (
+              <div className="form-field full">
+                <label>Upload Inspection Photo / Evidence (PNG/JPG)</label>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.gif"
+                  onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                />
+              </div>
+            ) : null}
             <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
               <button type="button" className="btn btn-secondary" onClick={() => setEditWo(null)}>
                 Cancel

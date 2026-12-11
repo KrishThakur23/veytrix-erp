@@ -20,6 +20,9 @@ export function CustomerPortalPage({
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('online_upi');
   const [paying, setPaying] = useState(false);
+  // One idempotency key per opened payment form, reused if the customer retries after a
+  // timeout, so a retry can't record the same payment twice.
+  const [payIdemKey, setPayIdemKey] = useState('');
 
   const [showComplaint, setShowComplaint] = useState(false);
   const [reqForm, setReqForm] = useState({
@@ -58,7 +61,7 @@ export function CustomerPortalPage({
     if (!payBill || !account) return;
     setPaying(true);
     try {
-      const idemKey = `portal-${account.customer.id}-${payBill.id}-${Date.now()}`;
+      const idemKey = payIdemKey || `portal-${account.customer.id}-${payBill.id}-${Date.now()}`;
       const payment = await api.recordPayment(
         {
           customer_id: account.customer.id,
@@ -211,6 +214,11 @@ export function CustomerPortalPage({
                             onClick={() => {
                               setPayBill(b);
                               setPayAmount(String(b.balance_due));
+                              setPayIdemKey(
+                                `portal-${account.customer.id}-${b.id}-${Date.now()}-${Math.random()
+                                  .toString(36)
+                                  .slice(2, 8)}`
+                              );
                             }}
                           >
                             <CreditCard size={13} /> Pay

@@ -13,7 +13,7 @@ from app.database import get_db
 from app.models import BillingJob, BillingJobStatus, User, UserRole
 from app.schemas import BillingJobOut, GenerateBillingCycleRequest
 from app.services.audit import record_audit
-from app.services.auth import get_current_user, require_roles
+from app.services.auth import get_current_user_for_stream, require_roles
 from app.services.codes import generate_next_code
 from app.services.events_bus import event_bus
 from app.tasks import celery_run_billing_job, execute_billing_job_sync
@@ -164,10 +164,25 @@ def retry_failed_billing_job(
     return BillingJobOut.model_validate(retry_job)
 
 
+def _visible_to(user: User, raw_message: str) -> bool:
+    """Staff see every live event; customers only see events about their own account.
+
+    The bus is shared by all subscribers, so without this filter a logged-in customer would
+    receive other customers' payment amounts, receipt numbers and work-order updates.
+    """
+    if user.role != UserRole.customer:
+        return True
+    try:
+        data = json.loads(raw_message).get("data") or {}
+    except (ValueError, AttributeError):
+        return False
+    return data.get("customer_id") is not None and data.get("customer_id") == user.customer_id
+
+
 @router.get("/api/v1/events/stream")
 async def stream_events(
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_for_stream),
 ) -> StreamingResponse:
     sub = event_bus.subscribe()
     _, queue = sub
@@ -181,7 +196,8 @@ async def stream_events(
                     break
                 try:
                     msg = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"data: {msg}\n\n"
+                    if _visible_to(current_user, msg):
+                        yield f"data: {msg}\n\n"
                 except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
         finally:
